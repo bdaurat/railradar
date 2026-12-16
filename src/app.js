@@ -99,6 +99,7 @@ function updateTop() {
   const live = S.M.source === 'live';
   b.innerHTML = `<span class="rr-fresh"><span class="rr-live"${live ? '' : ' data-stale="true"'}></span><span class="rr-time">${live ? 'Direct' : 'Instantané'} · ${fmtD(S.M.at).replace(/^.*?(\d\d:\d\d)$/, '$1')}</span></span>`;
   const r = $('#refresh'); r && r.classList.toggle('rr-spin', S.loading);
+  const br = $('#brand'); br && br.classList.toggle('is-scanning', S.loading);
 }
 function render() {
   const r = route();
@@ -106,7 +107,7 @@ function render() {
   $$('.nav a').forEach(a => a.setAttribute('aria-current', a.dataset.r === r || (a.dataset.r === 'plus' && ['plus', 'historique', 'reglages'].includes(r)) ? 'page' : 'false'));
   updateTop();
   const main = $('#main');
-  if (!S.M) { main.innerHTML = `<div class="loading"><div>${mark(40)}</div><div>Lecture des flux temps réel…</div><div class="bar" id="prog"><i></i></div></div>`; return; }
+  if (!S.M) { main.innerHTML = `<div class="loading"><div class="splash is-scanning">${mark(72)}<span class="rr-wordmark" style="font-size:28px">Rail<b>Radar</b></span></div><div>Lecture des flux temps réel…</div><div class="bar" id="prog"><i></i></div></div>`; return; }
   const html = ({ accueil: vHome, perturbations: vEvents, carte: vMap, autour: vAround, plus: vMore, historique: vHistory, reglages: vSettings, widget: vWidget })[r]();
   main.innerHTML = `<div class="view">${html}</div>`;
   ({ carte: mountMap, perturbations: mountEvents, accueil: mountHome, widget: mountWidget, reglages: mountSettings, autour: mountAround })[r]?.();
@@ -126,7 +127,7 @@ function vHome() {
   return `${sourceBanner()}
   <div class="grid2">
     <section>
-      <div class="hero" data-status="${g}">
+      <div class="hero" data-status="${g}">${radarBg()}
         <div class="hero__state"><div>${pill(g)}<p class="hero__h">${head}</p></div>
           <div class="rr-metric">${hit.length}<small>favori${hit.length > 1 ? 's' : ''} touché${hit.length > 1 ? 's' : ''}</small></div></div>
         ${top ? `<button class="rr-alert" data-status="${top.status}" data-fav="${S.favs.indexOf(top.f)}" style="border:0;width:calc(100% - 16px);text-align:left"><span class="rr-alert__icon">${icon(top.status)}</span><span><span class="rr-alert__title">${esc(top.name)}</span><br><span class="rr-alert__meta">${esc(top.note)}</span></span></button>` :
@@ -156,6 +157,7 @@ function vHome() {
     </section>
   </div>`;
 }
+const radarBg = () => `<svg class="hero__radar" viewBox="0 0 400 260" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${[70, 130, 190, 250, 310].map((r, i) => `<path d="M${400 - r} 260a${r} ${r} 0 0 1 ${2 * r} 0" style="animation-delay:${i * 90}ms"/>`).join('')}<line x1="400" y1="260" x2="${400 - 300 * Math.cos(Math.PI / 5)}" y2="${260 - 300 * Math.sin(Math.PI / 5)}"/></svg>`;
 const trainItem = t => `<button class="item" data-status="${t.status}" data-train="${esc(t.num)}">
   <span class="item__icon">${icon(t.canceled ? 'major' : t.status)}</span>
   <span class="item__t"><span class="rr-line">${esc(t.kind)} ${esc(t.num)}</span></span>
@@ -335,7 +337,7 @@ function openAdd() {
 /* ---------- Carte ---------- */
 function vMap() {
   return `${sourceBanner()}<h1>Carte du réseau</h1><p class="lead">Chaque point est une gare, chaque trait un train du flux. Les couleurs signalent retards et suppressions. Touchez une gare pour sa fiche.</p>
-  <div class="mapbox" id="mapbox"><canvas id="cv"></canvas>
+  <div class="mapbox" id="mapbox"><canvas id="cv"></canvas><div class="sweep" aria-hidden="true"></div>
     <div class="legend">${pill('ok', 'À l’heure', true)}${pill('delay', 'Retard ≥ 5 min', true)}${pill('major', 'Grave / supprimé', true)}</div>
     <div class="maptip" id="tip" hidden></div>
     <div class="mapctl"><button id="zin" aria-label="Zoom avant">+</button><button id="zout" aria-label="Zoom arrière">−</button><button id="zfit" aria-label="Recentrer">${icon('pin', 18)}</button></div></div>`;
@@ -512,7 +514,7 @@ function vWidget() {
   const head = { ok: 'Trafic normal sur vos favoris', delay: 'Trafic perturbé sur vos favoris', major: 'Perturbation importante', works: 'Travaux sur vos favoris' }[g];
   const top = hit[0];
   return `<div class="rr-widget rr-root" data-expanded="${wExpanded}">
-    <div class="rr-widget__head">${mark(20)}<span class="rr-widget__brand">RailRadar</span><span class="rr-data ${S.M.source === 'live' ? 'rr-data--confirmed' : 'rr-data--estimated'}">${S.M.source === 'live' ? 'Direct' : 'Figé'}</span>
+    <div class="rr-widget__head">${mark(20)}<span class="rr-wordmark" style="font-size:13px">Rail<b>Radar</b></span><span class="rr-data ${S.M.source === 'live' ? 'rr-data--confirmed' : 'rr-data--estimated'}">${S.M.source === 'live' ? 'Direct' : 'Figé'}</span>
       <div class="rr-widget__tools"><button class="rr-iconbtn" data-w="refresh" aria-label="Actualiser">${icon('refresh')}</button><button class="rr-iconbtn" data-w="expand" aria-label="${wExpanded ? 'Réduire' : 'Agrandir'}">${icon(wExpanded ? 'collapse' : 'expand')}</button><a class="rr-iconbtn" href="#accueil" aria-label="Ouvrir l’app">${icon('chevron')}</a></div></div>
     <div class="rr-widget__state"><div>${pill(g)}<p class="rr-widget__headline">${head}</p></div><div class="rr-metric">${hit.length}<small>touché${hit.length > 1 ? 's' : ''}</small></div></div>
     ${top ? `<button class="rr-alert" data-status="${top.status}" data-fav="${S.favs.indexOf(top.f)}" style="border:0;width:calc(100% - 16px);text-align:left"><span class="rr-alert__icon">${icon(top.status)}</span><span><span class="rr-alert__title">${esc(top.name)}</span><br><span class="rr-alert__meta">${esc(top.note)}</span></span></button>` : `<div class="rr-alert" data-status="ok" style="cursor:default"><span class="rr-alert__icon">${icon('ok')}</span><span class="rr-alert__meta">Rien à signaler sur vos ${rows.length} favoris.</span></div>`}
@@ -531,7 +533,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 async function boot() {
   applyTheme();
   $('#nav').innerHTML = [['accueil', 'Accueil'], ['perturbations', 'Perturbations'], ['carte', 'Carte'], ['autour', 'Autour de moi'], ['plus', 'Plus']].map(([r, l]) => `<a href="#${r}" data-r="${r}">${navIcon(r)}<span>${l}</span></a>`).join('');
-  $('#brand').innerHTML = mark(26) + '<span>RailRadar</span>';
+  $('#brand').innerHTML = mark(28) + '<span class="rr-wordmark">Rail<b>Radar</b></span>';
   $('#refresh').innerHTML = icon('refresh', 18); $('#refresh').onclick = () => load(true);
   $('#scrim').onclick = closeSheet;
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });

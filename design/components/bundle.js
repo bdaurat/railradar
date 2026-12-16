@@ -29,12 +29,13 @@
   var mark = function (size) {
     size = size || 20;
     var gid = 'rrm' + (++markN);
-    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 20 20" aria-hidden="true">' +
+    return '<svg class="rr-mark" width="' + size + '" height="' + size + '" viewBox="0 0 20 20" aria-hidden="true">' +
       '<defs><linearGradient id="' + gid + '" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="var(--brand)"/><stop offset="1" stop-color="var(--brand-end)"/></linearGradient></defs>' +
       '<rect width="20" height="20" rx="6" fill="url(#' + gid + ')"/>' +
       '<path d="M4.2 14.6h11.6" stroke="var(--on-brand)" stroke-width="1.8" stroke-linecap="round"/>' +
-      '<path d="M6.4 11.6a3.6 3.6 0 0 1 7.2 0" fill="none" stroke="var(--on-brand)" stroke-width="1.8" stroke-linecap="round"/>' +
-      '<path d="M3.8 11.6a6.2 6.2 0 0 1 12.4 0" fill="none" stroke="var(--on-brand)" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<path class="rr-mark__a1" d="M6.4 11.6a3.6 3.6 0 0 1 7.2 0" fill="none" stroke="var(--on-brand)" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<path class="rr-mark__a2" d="M3.8 11.6a6.2 6.2 0 0 1 12.4 0" fill="none" stroke="var(--on-brand)" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/>' +
+      '<circle class="rr-mark__blip" cx="14.4" cy="7.2" r="1.15" fill="var(--on-brand)"/>' +
       '</svg>';
   };
 
