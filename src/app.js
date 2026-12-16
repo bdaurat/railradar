@@ -91,7 +91,7 @@ function resolveFav(f) {
 const favRows = () => S.favs.map(resolveFav).filter(Boolean);
 
 /* ---------- Rendu : cadre ---------- */
-const ROUTES = ['accueil', 'perturbations', 'carte', 'autour', 'plus', 'historique', 'reglages', 'widget'];
+const ROUTES = ['accueil', 'perturbations', 'carte', 'autour', 'plus', 'historique', 'reglages', 'widget', 'iphone'];
 const route = () => { const h = location.hash.slice(1); return ROUTES.includes(h) ? h : 'accueil'; };
 function updateTop() {
   const b = $('#srcbtn'); if (!b) return;
@@ -104,13 +104,13 @@ function updateTop() {
 function render() {
   const r = route();
   document.body.classList.toggle('widget-mode', r === 'widget');
-  $$('.nav a').forEach(a => a.setAttribute('aria-current', a.dataset.r === r || (a.dataset.r === 'plus' && ['plus', 'historique', 'reglages'].includes(r)) ? 'page' : 'false'));
+  $$('.nav a').forEach(a => a.setAttribute('aria-current', a.dataset.r === r || (a.dataset.r === 'plus' && ['plus', 'historique', 'reglages', 'iphone'].includes(r)) ? 'page' : 'false'));
   updateTop();
   const main = $('#main');
   if (!S.M) { main.innerHTML = `<div class="loading"><div class="splash is-scanning">${mark(72)}<span class="rr-wordmark" style="font-size:28px">Rail<b>Radar</b></span></div><div>Lecture des flux temps réel…</div><div class="bar" id="prog"><i></i></div></div>`; return; }
-  const html = ({ accueil: vHome, perturbations: vEvents, carte: vMap, autour: vAround, plus: vMore, historique: vHistory, reglages: vSettings, widget: vWidget })[r]();
+  const html = ({ accueil: vHome, perturbations: vEvents, carte: vMap, autour: vAround, plus: vMore, historique: vHistory, reglages: vSettings, widget: vWidget, iphone: vIphone })[r]();
   main.innerHTML = `<div class="view">${html}</div>`;
-  ({ carte: mountMap, perturbations: mountEvents, accueil: mountHome, widget: mountWidget, reglages: mountSettings, autour: mountAround })[r]?.();
+  ({ carte: mountMap, perturbations: mountEvents, accueil: mountHome, widget: mountWidget, reglages: mountSettings, autour: mountAround, iphone: mountIphone })[r]?.();
 }
 const sourceBanner = () => S.M.source === 'live' ? '' :
   `<div class="banner">${icon('unknown')}<span><b style="color:var(--ink)">Instantané réel, figé au ${fmtD(S.M.at)}.</b> Cette fenêtre (aperçu Claude) n’a pas le droit d’interroger les flux en direct. Les données sont vraies mais ne bougent pas. Une fois l’app hébergée, elle passe automatiquement en direct.</span></div>`;
@@ -429,6 +429,7 @@ function vMore() {
   return `<h1>Plus</h1><div class="list" style="max-width:560px">
     <a class="item" href="#historique" style="text-decoration:none;color:inherit"><span class="item__icon" data-status="unknown">${icon('delay')}</span><span class="item__t">Historique des perturbations</span><span class="item__r">${icon('chevron')}</span></a>
     <a class="item" href="#reglages" style="text-decoration:none;color:inherit"><span class="item__icon" data-status="unknown">${icon('bell')}</span><span class="item__t">Notifications et réglages</span><span class="item__r">${icon('chevron')}</span></a>
+    <a class="item" href="#iphone" style="text-decoration:none;color:inherit"><span class="item__icon" data-status="ok">${icon('star')}</span><span class="item__t">Widget iPhone</span><span class="item__m">Installer le widget d’écran d’accueil</span><span class="item__r">${icon('chevron')}</span></a>
     <a class="item" href="#widget" style="text-decoration:none;color:inherit"><span class="item__icon" data-status="unknown">${icon('expand')}</span><span class="item__t">Mode widget</span><span class="item__m">Le widget compact seul, pour un coin d’écran</span><span class="item__r">${icon('chevron')}</span></a></div>`;
 }
 function record(prev) {
@@ -524,6 +525,37 @@ function vWidget() {
 function mountWidget() {
   const w = $('.rr-widget'); bindItems(w);
   w.addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return; if (b.dataset.w === 'refresh') load(true); else { wExpanded = !wExpanded; w.dataset.expanded = wExpanded; b.innerHTML = icon(wExpanded ? 'collapse' : 'expand'); } });
+}
+
+
+/* ---------- Widget iPhone (Scriptable) ---------- */
+let widgetCode = '';
+const favParam = () => S.favs.map(f => {
+  const n = u => (S.M.stations.get(u) || {}).name || '';
+  return f.type === 'train' ? f.id : f.type === 'route' ? `${n(f.a)} > ${n(f.b)}` : n(f.id);
+}).filter(Boolean).join('; ');
+function vIphone() {
+  const step = (n, t, body) => `<li class="step"><span class="step__n">${n}</span><div><b>${t}</b><div class="muted" style="font-size:14px;margin-top:2px">${body}</div></div></li>`;
+  return `<h1>Widget iPhone</h1><p class="lead">Un vrai widget d’écran d’accueil, en petit, moyen ou grand, qui lit le flux en direct. Il passe par l’app gratuite Scriptable.</p>
+  <div class="grid2"><section class="panel"><ol class="steps">
+    ${step(1, 'Installer Scriptable', 'Gratuite sur l’App Store. <a href="https://apps.apple.com/app/scriptable/id1405459188">Ouvrir l’App Store</a>')}
+    ${step(2, 'Copier le script', `<button class="rr-btn rr-btn--primary" id="copyscript" style="margin-top:8px" disabled>Copier le script RailRadar</button>`)}
+    ${step(3, 'Le coller dans Scriptable', 'Ouvrez Scriptable, touchez <b>+</b> en haut à droite, collez, puis touchez le titre pour le renommer « RailRadar ». Touchez ▶︎ pour vérifier.')}
+    ${step(4, 'Ajouter le widget', 'Appui long sur l’écran d’accueil, <b>+</b> en haut à gauche, cherchez Scriptable, choisissez une taille, puis <b>Ajouter le widget</b>.')}
+    ${step(5, 'Le relier à vos favoris', `Appui long sur le widget, <b>Modifier le widget</b> : Script = RailRadar, et dans <b>Parameter</b> collez :<div class="param" id="param">${esc(favParam())}</div><button class="rr-btn" id="copyparam">Copier le paramètre</button>`)}
+  </ol></section>
+  <section><div class="panel"><div class="rr-overline">Format du paramètre</div>
+    <dl class="kv"><dt>Gare</dt><dd>Lyon Part Dieu</dd><dt>Trajet</dt><dd>Lyon Part Dieu &gt; Grenoble</dd><dt>Train</dt><dd>6194</dd><dt>Plusieurs</dt><dd>séparés par « ; », 6 au plus</dd></dl>
+    <p class="faint" style="font-size:13px;margin:0">iOS actualise les widgets environ toutes les 5 à 15 minutes. Toucher le widget ouvre RailRadar. Le widget affiche retards et suppressions ; les messages détaillés restent dans l’app.</p></div>
+  </section></div>`;
+}
+function mountIphone() {
+  const b = $('#copyscript');
+  const ready = () => { b.disabled = false; };
+  if (widgetCode) ready(); else fetch('widget/RailRadar.js').then(r => r.ok ? r.text() : Promise.reject()).then(t => { widgetCode = t; ready(); }).catch(() => { b.textContent = 'Script indisponible ici'; });
+  const copy = async (txt, okMsg) => { try { await navigator.clipboard.writeText(txt); toast(okMsg, 'ok'); } catch (e) { toast('Copie refusée ici. Ouvrez RailRadar dans Safari.', 'unknown'); } };
+  b.onclick = () => copy(widgetCode, 'Script copié. Collez-le dans Scriptable.');
+  $('#copyparam').onclick = () => copy(favParam(), 'Paramètre copié');
 }
 
 /* ---------- Démarrage ---------- */
