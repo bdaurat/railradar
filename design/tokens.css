@@ -1,0 +1,136 @@
+/* RailRadar — Direction artistique — generated from tokens.json */
+:root, [data-theme="dark"] {
+  --bg: #121722;
+  --surface: #1B2130;
+  --surface-2: #252C3E;
+  --surface-3: #30384D;
+  --line: #2E3648;
+  --line-strong: #6E7A96;
+  --ink: #F1F3F8;
+  --ink-muted: #A9B1C4;
+  --ink-faint: #8F98AD;
+  --brand: #A0236C;
+  --brand-end: #D12A6A;
+  --on-brand: #FFFFFF;
+  --brand-ink: #F58BB6;
+  --brand-soft: rgba(209,42,106,0.16);
+  --focus: #FF9CC4;
+  --status-ok: #3DD68C;
+  --status-ok-soft: rgba(61,214,140,0.14);
+  --status-delay: #F5B544;
+  --status-delay-soft: rgba(245,181,68,0.15);
+  --status-major: #FF7A7A;
+  --status-major-soft: rgba(255,122,122,0.15);
+  --status-works: #86ADFF;
+  --status-works-soft: rgba(134,173,255,0.15);
+  --status-unknown: #A9B1C4;
+  --status-unknown-soft: rgba(169,177,196,0.12);
+  --map-land: #161C29;
+  --map-rail: #3A4560;
+  --shadow-float: 0 18px 40px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.05);
+  --shadow-card: 0 1px 0 rgba(255,255,255,0.04) inset;
+}
+[data-theme="light"] {
+  --bg: #EEF0F4;
+  --surface: #FFFFFF;
+  --surface-2: #F4F5F8;
+  --surface-3: #E6E9EF;
+  --line: #DDE1E8;
+  --line-strong: #7C8597;
+  --ink: #141924;
+  --ink-muted: #525B6D;
+  --ink-faint: #5F687A;
+  --brand: #8E1A5F;
+  --brand-end: #C2185B;
+  --on-brand: #FFFFFF;
+  --brand-ink: #9B165E;
+  --brand-soft: rgba(142,26,95,0.08);
+  --focus: #9B165E;
+  --status-ok: #13744A;
+  --status-ok-soft: rgba(19,116,74,0.10);
+  --status-delay: #8F5300;
+  --status-delay-soft: rgba(143,83,0,0.10);
+  --status-major: #C0222B;
+  --status-major-soft: rgba(192,34,43,0.09);
+  --status-works: #2B5BBF;
+  --status-works-soft: rgba(43,91,191,0.09);
+  --status-unknown: #525B6D;
+  --status-unknown-soft: rgba(82,91,109,0.08);
+  --map-land: #E9ECF1;
+  --map-rail: #B3BCCB;
+  --shadow-float: 0 14px 36px rgba(20,25,36,0.14), 0 0 0 1px rgba(20,25,36,0.06);
+  --shadow-card: 0 1px 2px rgba(20,25,36,0.06);
+}
+:root {
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+  --duration-fast: 140ms;
+  --duration-base: 240ms;
+  --duration-slow: 420ms;
+  --duration-breath: 2400ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --font-sans: "Figtree", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Consolas, monospace;
+}
+.display {
+  font-family: var(--font-sans);
+  font-size: 32px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.metric {
+  font-family: var(--font-sans);
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.title {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+}
+.headline {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.overline {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.time {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}

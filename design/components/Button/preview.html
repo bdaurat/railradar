@@ -1,0 +1,11 @@
+<!-- @dsCard group="Actions" height=120 subtitle="Principal (dégradé prune → magenta), secondaire, discret, icône." -->
+<div class="rr-root rr-row" id="b">
+  <button class="rr-btn rr-btn--primary">Ajouter aux favoris</button>
+  <button class="rr-btn">Voir sur la carte</button>
+  <button class="rr-btn rr-btn--quiet">Effacer</button>
+  <button class="rr-btn" disabled>Indisponible</button>
+  <button class="rr-iconbtn" aria-label="Actualiser" data-i="refresh"></button>
+  <button class="rr-iconbtn" aria-label="Favori" aria-pressed="true" data-i="star"></button>
+  <button class="rr-iconbtn" aria-label="Notifications" data-i="bell"></button>
+</div>
+<script>document.querySelectorAll('[data-i]').forEach(function (b) { b.innerHTML = RailRadar.icon(b.dataset.i); });</script>

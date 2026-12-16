@@ -1,0 +1,13 @@
+<!-- @dsCard group="Statuts" height=170 subtitle="Distinguer le fictif, l'estimé et le confirmé ; dire quand." -->
+<div class="rr-root rr-stack">
+  <div class="rr-row">
+    <span class="rr-data rr-data--fictive">Données fictives</span>
+    <span class="rr-data rr-data--estimated">Estimation</span>
+    <span class="rr-data rr-data--confirmed">Confirmé · source officielle</span>
+  </div>
+  <div class="rr-row">
+    <span class="rr-fresh"><span class="rr-live"></span><span class="rr-time" id="t1"></span></span>
+    <span class="rr-fresh"><span class="rr-live" data-stale="true"></span><span class="rr-time">Màj il y a 12 min · flux en retard</span></span>
+  </div>
+</div>
+<script>document.getElementById('t1').textContent = 'Màj ' + RailRadar.hhmm() + ' · en direct';</script>

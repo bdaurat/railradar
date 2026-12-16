@@ -1,0 +1,25 @@
+{
+ "v": 3,
+ "layout": "files",
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-16T12:50:58Z"
+ },
+ "title": "RailRadar — Direction artistique",
+ "namespace": "RailRadar",
+ "libraries": [],
+ "sections": {},
+ "groups": [],
+ "assetGroups": {},
+ "blobs": {},
+ "docs": {
+  "readme": "project/README.md",
+  "sections": []
+ },
+ "lastChange": {
+  "by": "Claude",
+  "at": "2026-12-16T12:50:58Z",
+  "via": "Claude (projet widget sncf)",
+  "note": "Première direction artistique : tokens Nuit/Jour, 9 composants, couverture."
+ }
+}

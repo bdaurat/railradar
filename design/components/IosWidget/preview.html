@@ -1,0 +1,48 @@
+<!-- @dsCard group="Widgets" height=560 subtitle="Petit, moyen et grand widget iPhone (points iOS réels)." -->
+<div class="rr-root" style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
+  <style>
+    .ios { border-radius: 22px; background: var(--surface); box-shadow: var(--shadow-float); padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; }
+    .ios--s { width: 158px; height: 158px; } .ios--m { width: 338px; height: 158px; } .ios--l { width: 338px; height: 354px; }
+    .ios__top { display: flex; align-items: center; gap: 6px; font: 800 12px/1 var(--font-sans); }
+    .ios__top .rr-data { margin-left: auto; }
+    .ios__big { font: 700 34px/36px var(--font-sans); letter-spacing: -.02em; margin-top: auto; }
+    .ios__h { font: 700 14px/18px var(--font-sans); margin: 8px 0 0; }
+    .ios__foot { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+    .ios__cols { display: grid; grid-template-columns: 1fr 1.25fr; gap: 12px; flex: 1; margin-top: 8px; }
+    .ios__list { display: flex; flex-direction: column; gap: 6px; }
+    .ios__item { display: flex; align-items: center; gap: 8px; font: 600 12px/16px var(--font-sans); }
+    .ios__item small { margin-left: auto; color: var(--ink-muted); font: 500 11px/14px var(--font-sans); }
+    .ios-lbl { font: 600 11px/14px var(--font-sans); color: var(--ink-faint); margin: 0 0 6px 4px; }
+  </style>
+  <div><p class="ios-lbl">Petit · 158 × 158</p><div class="ios ios--s" data-status="delay">
+    <div class="ios__top" id="m1s"></div>
+    <div class="ios__big">3</div>
+    <span class="rr-pill rr-pill--sm" data-status="delay" id="p1" style="align-self:flex-start"></span>
+    <div class="ios__foot"><span class="rr-time">Màj <span class="t"></span></span></div>
+  </div></div>
+  <div><p class="ios-lbl">Moyen · 338 × 158</p><div class="ios ios--m">
+    <div class="ios__top" id="m2"></div>
+    <div class="ios__cols">
+      <div style="display:flex;flex-direction:column"><span class="rr-pill rr-pill--sm" data-status="delay" id="p2" style="align-self:flex-start"></span><p class="ios__h">Trafic perturbé sur vos favoris</p><span class="rr-time" style="margin-top:auto">Màj <span class="t"></span></span></div>
+      <div class="ios__list" id="l2"></div>
+    </div>
+  </div></div>
+  <div><p class="ios-lbl">Grand · 338 × 354</p><div class="ios ios--l">
+    <div class="ios__top" id="m3"></div>
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;margin:12px 0 10px"><div><span class="rr-pill rr-pill--sm" data-status="delay" id="p3"></span><p class="ios__h">Trafic perturbé sur vos favoris</p></div><div class="rr-metric">3<small>incidents</small></div></div>
+    <div style="border-radius:14px;overflow:hidden;background:var(--map-land)" id="map3"></div>
+    <div class="ios__list" id="l3" style="margin-top:10px"></div>
+    <span class="rr-time" style="margin-top:auto">Màj <span class="t"></span> · toucher pour ouvrir</span>
+  </div></div>
+</div>
+<script>
+  var R = RailRadar, head = R.mark(18) + 'RailRadar<span class="rr-data rr-data--fictive">Démo</span>';
+  document.getElementById('m1s').innerHTML = R.mark(18) + '<span class="rr-data rr-data--fictive">Démo</span>';
+  ['m2','m3'].forEach(function (id) { document.getElementById(id).innerHTML = head; });
+  ['p1','p2','p3'].forEach(function (id) { document.getElementById(id).innerHTML = R.icon('delay', 12) + 'Perturbé'; });
+  document.querySelectorAll('.t').forEach(function (t) { t.textContent = R.hhmm(); });
+  var item = function (f) { return '<div class="ios__item"><span class="rr-pill rr-pill--dot" data-status="' + f.status + '"></span>' + (f.code || f.name.split(' ')[0]) + '<small>' + R.statusLabel[f.status] + '</small></div>'; };
+  document.getElementById('l2').innerHTML = R.demo.favorites.map(item).join('');
+  document.getElementById('l3').innerHTML = R.demo.favorites.slice(0, 3).map(item).join('');
+  document.getElementById('map3').innerHTML = R.map().replace('<svg ', '<svg style="height:118px" ');
+</script>

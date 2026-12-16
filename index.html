@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RailRadar</title>
+<meta name="claude:search" content="RailRadar est une app web de suivi du trafic ferroviaire en France : retards, suppressions et messages de perturbation lus dans les flux open data temps réel. On y suit des gares, trajets et trains favoris, on parcourt une carte du réseau, les gares autour de soi et un historique. Interface sombre ardoise avec accents prune et magenta, façon widget.">
+<meta name="theme-color" content="#121722">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="RailRadar">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+:root, [data-theme="dark"] {
+  --bg: #121722;
+  --surface: #1B2130;
+  --surface-2: #252C3E;
+  --surface-3: #30384D;
+  --line: #2E3648;
+  --line-strong: #6E7A96;
+  --ink: #F1F3F8;
+  --ink-muted: #A9B1C4;
+  --ink-faint: #8F98AD;
+  --brand: #A0236C;
+  --brand-end: #D12A6A;
+  --on-brand: #FFFFFF;
+  --brand-ink: #F58BB6;
+  --brand-soft: rgba(209,42,106,0.16);
+  --focus: #FF9CC4;
+  --status-ok: #3DD68C;
+  --status-ok-soft: rgba(61,214,140,0.14);
+  --status-delay: #F5B544;
+  --status-delay-soft: rgba(245,181,68,0.15);
+  --status-major: #FF7A7A;
+  --status-major-soft: rgba(255,122,122,0.15);
+  --status-works: #86ADFF;
+  --status-works-soft: rgba(134,173,255,0.15);
+  --status-unknown: #A9B1C4;
+  --status-unknown-soft: rgba(169,177,196,0.12);
+  --map-land: #161C29;
+  --map-rail: #3A4560;
+  --shadow-float: 0 18px 40px rgba(0,0,0,0.45), 0 0 0 1px rgba(255,255,255,0.05);
+  --shadow-card: 0 1px 0 rgba(255,255,255,0.04) inset;
+}
+[data-theme="light"] {
+  --bg: #EEF0F4;
+  --surface: #FFFFFF;
+  --surface-2: #F4F5F8;
+  --surface-3: #E6E9EF;
+  --line: #DDE1E8;
+  --line-strong: #7C8597;
+  --ink: #141924;
+  --ink-muted: #525B6D;
+  --ink-faint: #5F687A;
+  --brand: #8E1A5F;
+  --brand-end: #C2185B;
+  --on-brand: #FFFFFF;
+  --brand-ink: #9B165E;
+  --brand-soft: rgba(142,26,95,0.08);
+  --focus: #9B165E;
+  --status-ok: #13744A;
+  --status-ok-soft: rgba(19,116,74,0.10);
+  --status-delay: #8F5300;
+  --status-delay-soft: rgba(143,83,0,0.10);
+  --status-major: #C0222B;
+  --status-major-soft: rgba(192,34,43,0.09);
+  --status-works: #2B5BBF;
+  --status-works-soft: rgba(43,91,191,0.09);
+  --status-unknown: #525B6D;
+  --status-unknown-soft: rgba(82,91,109,0.08);
+  --map-land: #E9ECF1;
+  --map-rail: #B3BCCB;
+  --shadow-float: 0 14px 36px rgba(20,25,36,0.14), 0 0 0 1px rgba(20,25,36,0.06);
+  --shadow-card: 0 1px 2px rgba(20,25,36,0.06);
+}
+:root {
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+  --duration-fast: 140ms;
+  --duration-base: 240ms;
+  --duration-slow: 420ms;
+  --duration-breath: 2400ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --font-sans: "Figtree", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Consolas, monospace;
+}
+.display {
+  font-family: var(--font-sans);
+  font-size: 32px;
+  line-height: 36px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.metric {
+  font-family: var(--font-sans);
+  font-size: 28px;
+  line-height: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.title {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+}
+.headline {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+}
+.body {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 500;
+}
+.label {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+}
+.overline {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  line-height: 14px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+.time {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+}
+@media (prefers-color-scheme: light) { :root:not([data-theme]) { --bg: #EEF0F4; --surface: #FFFFFF; --surface-2: #F4F5F8; --surface-3: #E6E9EF; --line: #DDE1E8; --line-strong: #7C8597; --ink: #141924; --ink-muted: #525B6D; --ink-faint: #5F687A; --brand: #8E1A5F; --brand-end: #C2185B; --on-brand: #FFFFFF; --brand-ink: #9B165E; --brand-soft: rgba(142,26,95,0.08); --focus: #9B165E; --status-ok: #13744A; --status-ok-soft: rgba(19,116,74,0.10); --status-delay: #8F5300; --status-delay-soft: rgba(143,83,0,0.10); --status-major: #C0222B; --status-major-soft: rgba(192,34,43,0.09); --status-works: #2B5BBF; --status-works-soft: rgba(43,91,191,0.09); --status-unknown: #525B6D; --status-unknown-soft: rgba(82,91,109,0.08); --map-land: #E9ECF1; --map-rail: #B3BCCB; --shadow-float: 0 14px 36px rgba(20,25,36,0.14), 0 0 0 1px rgba(20,25,36,0.06); --shadow-card: 0 1px 2px rgba(20,25,36,0.06); } }
+
+/* RailRadar — styles des composants. Toutes les valeurs viennent de tokens.css. */
+.rr-root { font-family: var(--font-sans); color: var(--ink); font-feature-settings: "tnum" 1; }
+.rr-themed { background: var(--bg); color: var(--ink); }
+.rr-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
+.rr-stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.rr-caption { font: 600 11px/14px var(--font-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--ink-faint); margin: 0 0 var(--space-3); }
+.rr-overline { font: 700 11px/14px var(--font-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--brand-ink); }
+.rr-time { font: 500 12px/16px var(--font-mono); color: var(--ink-faint); font-feature-settings: "tnum" 1; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* ---------- Pastille de statut ---------- */
+.rr-pill { --c: var(--status-unknown); --s: var(--status-unknown-soft);
+  display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px 0 8px; border-radius: var(--radius-pill);
+  background: var(--s); color: var(--c); font: 600 12px/16px var(--font-sans); white-space: nowrap;
+  transition: background-color var(--duration-base) var(--ease-in-out), color var(--duration-base) var(--ease-in-out); }
+.rr-pill svg { flex: none; }
+.rr-pill--sm { height: 22px; padding: 0 8px 0 6px; font-size: 11px; gap: 4px; }
+.rr-pill--dot { padding: 0; width: 10px; height: 10px; background: var(--c); }
+[data-status="ok"] { --c: var(--status-ok); --s: var(--status-ok-soft); }
+[data-status="delay"] { --c: var(--status-delay); --s: var(--status-delay-soft); }
+[data-status="major"] { --c: var(--status-major); --s: var(--status-major-soft); }
+[data-status="works"] { --c: var(--status-works); --s: var(--status-works-soft); }
+[data-status="unknown"] { --c: var(--status-unknown); --s: var(--status-unknown-soft); }
+.rr-swap { display: inline-flex; align-items: center; gap: inherit; animation: rr-in var(--duration-base) var(--ease-out); }
+@keyframes rr-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+/* ---------- Boutons ---------- */
+.rr-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 38px; padding: 0 16px; border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong); background: transparent; color: var(--ink); font: 600 13px/1 var(--font-sans); cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out); }
+.rr-btn:hover { background: var(--surface-2); }
+.rr-btn:active { transform: scale(.98); background: var(--surface-3); }
+.rr-btn--primary { border: 0; color: var(--on-brand); background: linear-gradient(135deg, var(--brand), var(--brand-end)); }
+.rr-btn--primary:hover { background: linear-gradient(135deg, var(--brand), var(--brand-end)); box-shadow: 0 6px 18px var(--brand-soft); }
+.rr-btn--quiet { border-color: transparent; background: var(--surface-2); }
+.rr-btn--quiet:hover { background: var(--surface-3); }
+.rr-btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+.rr-iconbtn { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: var(--radius-sm); border: 0; background: transparent; color: var(--ink-muted); cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), color var(--duration-fast) var(--ease-out); }
+.rr-iconbtn:hover { background: var(--surface-2); color: var(--ink); }
+.rr-iconbtn[aria-pressed="true"] { color: var(--brand-ink); }
+.rr-spin svg { animation: rr-spin 700ms var(--ease-in-out); }
+@keyframes rr-spin { to { transform: rotate(360deg); } }
+
+/* ---------- Chips de filtre ---------- */
+.rr-chip { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: var(--radius-pill); border: 1px solid var(--line-strong);
+  background: transparent; color: var(--ink); font: 600 12px/1 var(--font-sans); cursor: pointer;
+  transition: background-color var(--duration-base) var(--ease-in-out), border-color var(--duration-base) var(--ease-in-out), color var(--duration-base) var(--ease-in-out); }
+.rr-chip:hover { background: var(--surface-2); }
+.rr-chip[aria-pressed="true"] { border-color: transparent; color: var(--on-brand); background: linear-gradient(135deg, var(--brand), var(--brand-end)); }
+.rr-chip .rr-count { font: 500 11px/1 var(--font-mono); opacity: .8; }
+.rr-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--radius-pill); background: var(--surface-2); position: relative; }
+.rr-seg button { position: relative; z-index: 1; height: 28px; padding: 0 14px; border: 0; border-radius: var(--radius-pill); background: transparent; color: var(--ink-muted); font: 600 12px/1 var(--font-sans); cursor: pointer; transition: color var(--duration-base) var(--ease-in-out); }
+.rr-seg button[aria-pressed="true"] { color: var(--ink); }
+.rr-seg .rr-thumb { position: absolute; z-index: 0; top: 3px; bottom: 3px; border-radius: var(--radius-pill); background: var(--surface); box-shadow: var(--shadow-card), 0 1px 3px rgba(0,0,0,.12);
+  transition: left var(--duration-base) var(--ease-out), width var(--duration-base) var(--ease-out); }
+
+/* ---------- Badge de ligne / train ---------- */
+.rr-line { display: inline-flex; align-items: center; height: 20px; padding: 0 6px; border-radius: var(--radius-xs); background: var(--surface-3); color: var(--ink); font: 600 11px/1 var(--font-mono); letter-spacing: .02em; white-space: nowrap; }
+
+/* ---------- Provenance des données ---------- */
+.rr-data { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 7px; border-radius: var(--radius-xs); font: 600 10.5px/1 var(--font-sans); letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; color: var(--ink-muted); }
+.rr-data--fictive { border: 1px dashed var(--line-strong); background: repeating-linear-gradient(135deg, transparent 0 4px, var(--surface-2) 4px 8px); }
+.rr-data--estimated { border: 1px dotted var(--line-strong); }
+.rr-data--confirmed { border: 1px solid var(--line-strong); color: var(--ink); }
+.rr-data--confirmed::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--status-ok); }
+
+/* ---------- Fraîcheur ---------- */
+.rr-fresh { display: inline-flex; align-items: center; gap: 6px; }
+.rr-live { width: 6px; height: 6px; border-radius: 50%; background: var(--status-ok); animation: rr-breath var(--duration-breath) var(--ease-in-out) infinite; }
+.rr-live[data-stale="true"] { background: var(--status-delay); animation: none; }
+@keyframes rr-breath { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
+/* ---------- Widget ---------- */
+.rr-widget { position: relative; width: 300px; border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-float); color: var(--ink); overflow: hidden;
+  transition: width var(--duration-slow) var(--ease-out); }
+.rr-widget__head { display: flex; align-items: center; gap: 8px; padding: 12px 12px 0 14px; }
+.rr-widget__brand { font: 800 13px/1 var(--font-sans); letter-spacing: -.01em; }
+.rr-widget__tools { margin-left: auto; display: flex; gap: 2px; opacity: .6; transition: opacity var(--duration-fast) var(--ease-out); }
+.rr-widget:hover .rr-widget__tools, .rr-widget:focus-within .rr-widget__tools { opacity: 1; }
+.rr-widget__state { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 12px; padding: 14px 14px 12px; }
+.rr-widget__headline { font: 700 15px/20px var(--font-sans); margin: 6px 0 0; }
+.rr-metric { font: 700 28px/32px var(--font-sans); letter-spacing: -.02em; font-feature-settings: "tnum" 1; text-align: right; }
+.rr-metric small { display: block; font: 500 11px/14px var(--font-sans); letter-spacing: 0; color: var(--ink-faint); }
+.rr-alert { display: flex; gap: 10px; align-items: flex-start; margin: 0 8px; padding: 10px; border-radius: var(--radius-md); background: var(--surface-2); color: var(--ink); text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-out); cursor: pointer; }
+.rr-alert:hover { background: var(--surface-3); }
+.rr-alert__icon { color: var(--c); margin-top: 1px; flex: none; }
+.rr-alert__title { font: 600 13px/18px var(--font-sans); }
+.rr-alert__meta { font: 500 12px/16px var(--font-sans); color: var(--ink-muted); }
+.rr-widget__foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 12px; }
+.rr-dots { display: flex; gap: 5px; }
+.rr-dots span { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+
+/* ---------- Carte d'incident ---------- */
+.rr-card { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; padding: 14px 16px; border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-card); border: 1px solid var(--line); cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-out), border-color var(--duration-fast) var(--ease-out); }
+.rr-card:hover { border-color: var(--line-strong); }
+.rr-card__icon { grid-row: 1 / span 2; width: 32px; height: 32px; display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--s); color: var(--c); }
+.rr-card__title { font: 700 14px/20px var(--font-sans); }
+.rr-card__meta { font: 500 13px/18px var(--font-sans); color: var(--ink-muted); }
+.rr-card__more { grid-column: 2 / span 2; overflow: hidden; display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--duration-slow) var(--ease-out); }
+.rr-card[aria-expanded="true"] .rr-card__more { grid-template-rows: 1fr; }
+.rr-card__more > div { min-height: 0; }
+.rr-card__chev { color: var(--ink-faint); transition: transform var(--duration-base) var(--ease-out); }
+.rr-card[aria-expanded="true"] .rr-card__chev { transform: rotate(90deg); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}
+
+/* ---------- Widget étendu ---------- */
+.rr-widget[data-expanded="true"] { width: 360px; }
+.rr-more { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--duration-slow) var(--ease-out); }
+.rr-more > div { min-height: 0; overflow: hidden; }
+.rr-widget[data-expanded="true"] .rr-more { grid-template-rows: 1fr; }
+.rr-more__inner { padding: 12px 8px 0; display: flex; flex-direction: column; gap: 10px; opacity: 0; transform: translateY(-4px); transition: opacity var(--duration-base) var(--ease-out), transform var(--duration-base) var(--ease-out); }
+.rr-widget[data-expanded="true"] .rr-more__inner { opacity: 1; transform: none; transition-delay: 120ms; }
+.rr-more .rr-seg { align-self: flex-start; margin-left: 2px; }
+.rr-panel { min-height: 172px; display: flex; flex-direction: column; gap: 2px; }
+.rr-fav { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 8px; border-radius: var(--radius-sm); font: 600 13px/18px var(--font-sans); transition: background-color var(--duration-fast) var(--ease-out); }
+.rr-fav:hover { background: var(--surface-2); }
+.rr-fav__name { min-width: 0; }
+.rr-fav__note { font: 500 12px/16px var(--font-sans); color: var(--ink-muted); text-align: right; max-width: 128px; }
+.rr-fav .rr-fav__name .rr-fav__note { text-align: left; }
+.rr-mapwrap { position: relative; }
+.rr-map { display: block; width: 100%; height: auto; }
+.rr-node { cursor: pointer; outline: none; }
+.rr-node:hover circle:last-child, .rr-node:focus circle:last-child { stroke: var(--brand-ink); stroke-width: 2.4; }
+.rr-ping { transform-origin: 145px 81px; animation: rr-ping 2400ms var(--ease-out) infinite; }
+@keyframes rr-ping { 0% { transform: scale(1); opacity: .9; } 70%, 100% { transform: scale(2.6); opacity: 0; } }
+.rr-maptip { position: absolute; left: 10px; bottom: 8px; }
+
+/* ---------- App ---------- */
+@media (prefers-color-scheme: light) { :root:not([data-theme]) { color-scheme: light; } }
+:root { color-scheme: dark; } :root[data-theme="light"] { color-scheme: light; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+body { font-size: 15px; line-height: 1.45; overflow-x: clip; font-feature-settings: "tnum" 1; }
+button, input, select { font: inherit; color: inherit; }
+a { color: var(--brand-ink); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.shell { display: grid; grid-template-columns: 1fr; min-height: 100dvh; }
+.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
+.top .brand { font: 800 17px/1 var(--font-sans); letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; }
+.top .grow { flex: 1; }
+.srcbtn { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 6px 8px; border-radius: var(--radius-sm); cursor: pointer; }
+.srcbtn:hover { background: var(--surface-2); }
+main { padding: 16px 16px calc(96px + env(safe-area-inset-bottom)); max-width: 1180px; width: 100%; margin: 0 auto; }
+.nav { position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border-top: 1px solid var(--line); }
+.nav a { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px; border-radius: var(--radius-sm); color: var(--ink-faint); text-decoration: none; font: 600 11px/1.1 var(--font-sans); min-height: 48px; justify-content: center; transition: color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+.nav a[aria-current="page"] { color: var(--brand-ink); }
+.nav a svg { width: 22px; height: 22px; }
+@media (min-width: 900px) {
+  .shell { grid-template-columns: 220px 1fr; }
+  .top { grid-column: 1 / -1; }
+  .nav { position: sticky; top: 61px; align-self: start; height: calc(100dvh - 61px); grid-template-columns: 1fr; grid-auto-rows: min-content; gap: 2px; padding: 16px 10px; border-top: 0; border-right: 1px solid var(--line); background: transparent; backdrop-filter: none; }
+  .nav a { flex-direction: row; justify-content: flex-start; gap: 12px; padding: 10px 12px; font-size: 14px; min-height: 0; }
+  .nav a[aria-current="page"] { background: var(--brand-soft); }
+  main { padding-bottom: 48px; }
+}
+.view { animation: rr-in var(--duration-slow) var(--ease-out); }
+h1 { font: 700 26px/1.1 var(--font-sans); letter-spacing: -.01em; margin: 6px 0 4px; }
+h2 { font: 700 18px/24px var(--font-sans); margin: 28px 0 10px; }
+.lead { color: var(--ink-muted); margin: 0 0 16px; max-width: 64ch; }
+.muted { color: var(--ink-muted); } .faint { color: var(--ink-faint); }
+.grid2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 900px) { .grid2 { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; } }
+
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg); padding: 16px; box-shadow: var(--shadow-card); }
+.hero { border-radius: var(--radius-lg); background: var(--surface); box-shadow: var(--shadow-float); overflow: hidden; }
+.hero__state { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; padding: 18px 18px 14px; }
+.hero__h { font: 700 20px/26px var(--font-sans); margin: 8px 0 0; }
+.hero .rr-metric { font-size: 40px; line-height: 42px; }
+.hero__foot { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; padding: 12px 18px 16px; }
+
+.kpis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 600px) { .kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.kpi { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 12px 14px; }
+.kpi b { display: block; font: 700 26px/30px var(--font-sans); letter-spacing: -.02em; }
+.kpi span { font: 500 12px/16px var(--font-sans); color: var(--ink-muted); }
+.kpi[data-status] b { color: var(--c); }
+
+.list { display: flex; flex-direction: column; gap: 8px; }
+.item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; padding: 12px 14px; border-radius: var(--radius-md); background: var(--surface); border: 1px solid var(--line); cursor: pointer; text-align: left; width: 100%; transition: border-color var(--duration-fast) var(--ease-out), background-color var(--duration-fast) var(--ease-out); }
+.item:hover { border-color: var(--line-strong); }
+.item__icon { width: 34px; height: 34px; display: grid; place-items: center; border-radius: var(--radius-sm); background: var(--s); color: var(--c); }
+.item__t { font: 700 14px/19px var(--font-sans); display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.item__m { font: 500 13px/18px var(--font-sans); color: var(--ink-muted); grid-column: 2; }
+.item__r { grid-row: 1 / span 2; grid-column: 3; text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.delay { font: 600 13px/1 var(--font-mono); color: var(--c); }
+.empty { padding: 24px 16px; text-align: center; color: var(--ink-muted); border: 1px dashed var(--line-strong); border-radius: var(--radius-md); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 12px; }
+.field { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface); width: 100%; }
+.field input { border: 0; outline: 0; background: transparent; flex: 1; font-size: 16px; height: 100%; }
+.field:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.rr-chip { min-height: 36px; }
+
+/* Sheet */
+.scrim { position: fixed; inset: 0; z-index: 50; background: rgba(8, 10, 16, .5); opacity: 0; transition: opacity var(--duration-base) var(--ease-out); }
+.scrim[data-open="true"] { opacity: 1; }
+.sheet { position: fixed; z-index: 51; left: 0; right: 0; bottom: 0; max-height: 88dvh; overflow: auto; background: var(--surface); border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--shadow-float); padding: 8px 16px calc(24px + env(safe-area-inset-bottom)); transform: translateY(100%); transition: transform var(--duration-slow) var(--ease-out); }
+.sheet[data-open="true"] { transform: none; }
+.sheet__grab { width: 40px; height: 4px; border-radius: 4px; background: var(--line-strong); margin: 4px auto 10px; }
+.sheet__head { display: flex; gap: 10px; align-items: flex-start; }
+.sheet__head h3 { font: 700 20px/26px var(--font-sans); margin: 0; flex: 1; }
+@media (min-width: 900px) { .sheet { left: auto; top: 0; width: 460px; max-height: none; border-radius: 0; transform: translateX(100%); padding-top: 20px; } .sheet[data-open="true"] { transform: none; } .sheet__grab { display: none; } }
+.timeline { list-style: none; margin: 12px 0 0; padding: 0; }
+.timeline li { display: grid; grid-template-columns: 52px 14px minmax(0, 1fr) auto; gap: 10px; align-items: center; min-height: 36px; position: relative; }
+.timeline li::before { content: ""; position: absolute; left: 68px; top: 0; bottom: 0; width: 2px; background: var(--line); }
+.timeline li:first-child::before { top: 50%; } .timeline li:last-child::before { bottom: 50%; }
+.timeline .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--surface); border: 2px solid var(--c, var(--ink-muted)); position: relative; z-index: 1; margin-left: 2px; }
+.timeline .skip { text-decoration: line-through; color: var(--ink-faint); }
+.detail { font: 500 14px/21px var(--font-sans); color: var(--ink-muted); white-space: pre-line; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; font-size: 13px; margin: 12px 0; }
+.kv dt { color: var(--ink-faint); } .kv dd { margin: 0; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+button.rr-line { border: 0; cursor: pointer; }
+
+/* Map */
+.mapbox { position: relative; height: min(68dvh, 640px); border-radius: var(--radius-lg); overflow: hidden; background: var(--map-land); border: 1px solid var(--line); touch-action: none; }
+.mapbox canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+.mapctl { position: absolute; right: 12px; bottom: 12px; display: flex; flex-direction: column; gap: 6px; }
+.mapctl button { width: 44px; height: 44px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); color: var(--ink); font: 600 20px/1 var(--font-sans); cursor: pointer; box-shadow: var(--shadow-card); }
+.legend { position: absolute; left: 12px; top: 12px; display: flex; gap: 6px; flex-wrap: wrap; max-width: calc(100% - 24px); }
+.legend .rr-pill { background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(8px); }
+.maptip { position: absolute; left: 12px; bottom: 12px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-card); font-size: 13px; max-width: 70%; pointer-events: none; }
+
+/* Bars (history) */
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 120px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.bars span { flex: 1; min-width: 3px; background: var(--status-delay); border-radius: 3px 3px 0 0; opacity: .9; }
+
+/* Settings */
+.setrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.setrow:last-child { border-bottom: 0; }
+.setrow small { display: block; color: var(--ink-muted); font-size: 13px; }
+.switch { position: relative; width: 48px; height: 28px; flex: none; border-radius: 999px; border: 0; background: var(--surface-3); cursor: pointer; transition: background-color var(--duration-base) var(--ease-in-out); }
+.switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--ink); transition: transform var(--duration-base) var(--ease-out); }
+.switch[aria-checked="true"] { background: linear-gradient(135deg, var(--brand), var(--brand-end)); }
+.switch[aria-checked="true"]::after { transform: translateX(20px); background: var(--on-brand); }
+
+.toast { position: fixed; z-index: 60; left: 50%; top: calc(70px + env(safe-area-inset-top)); transform: translate(-50%, -12px); opacity: 0; pointer-events: none; transition: opacity var(--duration-base) var(--ease-out), transform var(--duration-base) var(--ease-out); background: var(--surface); box-shadow: var(--shadow-float); border-radius: var(--radius-md); padding: 10px 14px; display: flex; gap: 10px; align-items: center; max-width: min(92vw, 460px); font-size: 14px; }
+.toast[data-open="true"] { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--radius-md); border: 1px dashed var(--line-strong); background: var(--surface); font-size: 13px; color: var(--ink-muted); margin: 0 0 16px; }
+.loading { display: grid; place-items: center; min-height: 50dvh; color: var(--ink-muted); gap: 12px; text-align: center; }
+.bar { width: 220px; height: 4px; border-radius: 4px; background: var(--surface-2); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--brand), var(--brand-end)); transition: width var(--duration-base) var(--ease-out); }
+
+/* Widget-only route */
+body.widget-mode .top, body.widget-mode .nav { display: none; }
+body.widget-mode .shell { display: block; }
+body.widget-mode main { display: grid; place-items: center; min-height: 100dvh; padding: 16px; }
+.rr-widget { width: 100%; max-width: 340px; }
+.rr-widget[data-expanded="true"] { max-width: 380px; width: 100%; }
+
+.rr-seg button { white-space: nowrap; }
+.setrow { flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="top"><a class="brand" id="brand" href="#accueil" style="color:inherit;text-decoration:none" aria-label="RailRadar, accueil"></a><span class="grow"></span>
+    <button class="srcbtn" id="srcbtn" onclick="location.hash='reglages'" aria-label="Source et heure des données"></button>
+    <button class="rr-iconbtn" id="refresh" aria-label="Actualiser" style="width:40px;height:40px"></button></header>
+  <nav class="nav" id="nav" aria-label="Navigation"></nav>
+  <main id="main" aria-live="polite"></main>
+</div>
+<div class="scrim" id="scrim" hidden></div>
+<aside class="sheet" id="sheet" hidden role="dialog" aria-modal="true"></aside>
+<div class="toast" id="toast" role="status"></div>
+<script>
+/* RailRadar — utilitaires partagés des aperçus (icônes, jeu de données fictif, formatage). Aucun accès réseau. */
+(function () {
+  var S = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+  function svg(body, size) {
+    size = size || 16;
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 16 16" aria-hidden="true" ' + S + '>' + body + '</svg>';
+  }
+  var paths = {
+    ok: '<circle cx="8" cy="8" r="6.2"/><path d="M5.3 8.2l1.8 1.8 3.6-3.8"/>',
+    delay: '<circle cx="8" cy="8" r="6.2"/><path d="M8 4.8V8l2.2 1.5"/>',
+    major: '<path d="M5.4 1.8h5.2l3.6 3.6v5.2l-3.6 3.6H5.4l-3.6-3.6V5.4z"/><path d="M5.2 8h5.6"/>',
+    works: '<path d="M8 1.6l6.4 6.4L8 14.4 1.6 8z"/><path d="M8 5.4v3.4"/><path d="M8 10.9v.1"/>',
+    unknown: '<circle cx="8" cy="8" r="6.2" stroke-dasharray="2.2 2.2"/><path d="M5.6 8h4.8"/>',
+    refresh: '<path d="M13.2 6.4A5.4 5.4 0 0 0 3.4 5"/><path d="M3 2.4V5.2h2.8"/><path d="M2.8 9.6a5.4 5.4 0 0 0 9.8 1.4"/><path d="M13 13.6v-2.8h-2.8"/>',
+    expand: '<path d="M9.6 2.6h3.8v3.8"/><path d="M13.4 2.6L9 7"/><path d="M6.4 13.4H2.6V9.6"/><path d="M2.6 13.4L7 9"/>',
+    collapse: '<path d="M13 7H9V3"/><path d="M9 7l4.4-4.4"/><path d="M3 9h4v4"/><path d="M7 9l-4.4 4.4"/>',
+    star: '<path d="M8 1.9l1.85 3.9 4.25.55-3.1 2.95.8 4.2L8 11.45 4.2 13.5l.8-4.2L1.9 6.35l4.25-.55z"/>',
+    pin: '<path d="M8 14.4s4.6-4.1 4.6-7.6a4.6 4.6 0 0 0-9.2 0c0 3.5 4.6 7.6 4.6 7.6z"/><circle cx="8" cy="6.8" r="1.6"/>',
+    bell: '<path d="M4 11.6V7.2a4 4 0 0 1 8 0v4.4l1.2 1.2H2.8z"/><path d="M6.6 14.2h2.8"/>',
+    chevron: '<path d="M6 3.6L10.4 8 6 12.4"/>',
+    search: '<circle cx="7.2" cy="7.2" r="4.6"/><path d="M10.6 10.6l3.2 3.2"/>',
+    train: '<rect x="3.4" y="1.8" width="9.2" height="9.6" rx="2.6"/><path d="M3.4 7.2h9.2"/><path d="M5.4 14.2l1.2-2.8M10.6 14.2l-1.2-2.8"/>',
+    close: '<path d="M4 4l8 8M12 4l-8 8"/>'
+  };
+  var icon = function (name, size) { return svg(paths[name] || paths.unknown, size); };
+
+  /* Marque RailRadar : un rail horizontal et deux arcs de balayage. Dessin original, sans lien avec un logo existant. */
+  var markN = 0;
+  var mark = function (size) {
+    size = size || 20;
+    var gid = 'rrm' + (++markN);
+    return '<svg width="' + size + '" height="' + size + '" viewBox="0 0 20 20" aria-hidden="true">' +
+      '<defs><linearGradient id="' + gid + '" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="var(--brand)"/><stop offset="1" stop-color="var(--brand-end)"/></linearGradient></defs>' +
+      '<rect width="20" height="20" rx="6" fill="url(#' + gid + ')"/>' +
+      '<path d="M4.2 14.6h11.6" stroke="var(--on-brand)" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<path d="M6.4 11.6a3.6 3.6 0 0 1 7.2 0" fill="none" stroke="var(--on-brand)" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<path d="M3.8 11.6a6.2 6.2 0 0 1 12.4 0" fill="none" stroke="var(--on-brand)" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/>' +
+      '</svg>';
+  };
+
+  var statusLabel = { ok: 'Normal', delay: 'Perturbé', major: 'Interrompu', works: 'Travaux', unknown: 'Inconnu' };
+
+  /* JEU DE DONNÉES FICTIF — à ne jamais présenter comme réel. Chaque objet porte provenance:"fictive". */
+  var demo = {
+    provenance: 'fictive',
+    favorites: [
+      { kind: 'gare', name: 'Lyon Part-Dieu', status: 'delay', note: 'Retards jusqu’à 15 min' },
+      { kind: 'ligne', code: 'TER 52', name: 'Lyon – Grenoble', status: 'major', note: 'Interrompu entre deux gares' },
+      { kind: 'train', code: '6194', name: 'Marseille → Paris', status: 'ok', note: 'À l’heure' },
+      { kind: 'ligne', code: 'TER 31', name: 'Valence – Chambéry', status: 'works', note: 'Travaux de nuit' }
+    ],
+    events: [
+      { id: 'e1', status: 'major', line: 'TER 52', title: 'Circulation interrompue', where: 'Entre Voiron et Moirans', since: '11:52', eta: 'Reprise estimée 14:30', cause: 'Exemple fictif : obstacle sur la voie' },
+      { id: 'e2', status: 'delay', line: 'Lyon Part-Dieu', title: 'Retards en gare', where: 'Départs grandes lignes', since: '12:10', eta: 'Jusqu’à 15 min', cause: 'Exemple fictif : régulation du trafic' },
+      { id: 'e3', status: 'works', line: 'TER 31', title: 'Travaux programmés', where: 'Valence – Romans', since: '22:00', eta: 'Jusqu’au 20 déc.', cause: 'Exemple fictif : renouvellement de voie' }
+    ]
+  };
+
+  var hhmm = function (d) { d = d || new Date(); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
+  var tag = function (t) { return /\d/.test(t) ? '<span class="rr-line">' + t + '</span>' : '<span>' + t + ' ·</span>'; };
+  var reduced = function () { return window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches; };
+
+
+  /* ---------- Widget (compact + étendu) ---------- */
+  var scenarios = [
+    { status: 'delay', headline: 'Trafic perturbé sur vos favoris', count: 3, alert: 'e1' },
+    { status: 'major', headline: 'Ligne interrompue sur votre trajet', count: 2, alert: 'e1' },
+    { status: 'ok', headline: 'Trafic normal sur vos favoris', count: 0, alert: null }
+  ];
+  var nodes = { lyon: [70, 40, 'Lyon Part-Dieu'], vienne: [70, 78, 'Vienne'], valence: [64, 128, 'Valence'], romans: [104, 120, 'Romans'],
+    moirans: [140, 92, 'Moirans'], voiron: [150, 70, 'Voiron'], grenoble: [176, 104, 'Grenoble'], chambery: [214, 46, 'Chambéry'] };
+  var segs = [
+    ['lyon', 'vienne', 'ok'], ['vienne', 'valence', 'ok'], ['valence', 'romans', 'works'], ['romans', 'moirans', 'ok'],
+    ['lyon', 'voiron', 'major'], ['voiron', 'moirans', 'major'], ['moirans', 'grenoble', 'ok'], ['grenoble', 'chambery', 'ok'], ['lyon', 'chambery', 'ok']
+  ];
+  function map() {
+    var g = '<svg class="rr-map" viewBox="0 0 260 150" role="img" aria-label="Schéma fictif du réseau, non géographique">';
+    g += '<rect width="260" height="150" rx="14" fill="var(--map-land)"/>';
+    for (var x = 13; x < 260; x += 13) for (var y = 13; y < 150; y += 13) g += '<circle cx="' + x + '" cy="' + y + '" r=".7" fill="var(--map-rail)" opacity=".5"/>';
+    segs.forEach(function (sg) {
+      var a = nodes[sg[0]], b = nodes[sg[1]], st = sg[2];
+      var col = st === 'ok' ? 'var(--map-rail)' : 'var(--status-' + st + ')';
+      g += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + col + '" stroke-width="' + (st === 'ok' ? 2 : 3) + '" stroke-linecap="round"' + (st === 'works' ? ' stroke-dasharray="4 4"' : '') + '/>';
+    });
+    Object.keys(nodes).forEach(function (k) {
+      var n = nodes[k];
+      g += '<g class="rr-node" tabindex="0" data-name="' + n[2] + '"><circle cx="' + n[0] + '" cy="' + n[1] + '" r="9" fill="transparent"/><circle cx="' + n[0] + '" cy="' + n[1] + '" r="3.6" fill="var(--surface)" stroke="var(--ink-muted)" stroke-width="1.6"/></g>';
+    });
+    g += '<circle class="rr-ping" cx="145" cy="81" r="5" fill="none" stroke="var(--status-major)" stroke-width="1.5"/>';
+    g += '<circle cx="145" cy="81" r="3.4" fill="var(--status-major)"/>';
+    return g + '</svg>';
+  }
+  function widget(root, opts) {
+    opts = opts || {};
+    var i = opts.scenario || 0, expanded = !!opts.expanded, tab = 'fav';
+    var at = new Date(); at.setSeconds(0);
+    root.innerHTML =
+      '<div class="rr-widget rr-root" data-expanded="' + expanded + '">' +
+      '<div class="rr-widget__head">' + mark(20) + '<span class="rr-widget__brand">RailRadar</span>' +
+      '<span class="rr-data rr-data--fictive" title="Toutes les informations de ce widget sont fictives">Démo</span>' +
+      '<div class="rr-widget__tools"><button class="rr-iconbtn" data-act="refresh" aria-label="Actualiser">' + icon('refresh') + '</button>' +
+      '<button class="rr-iconbtn" data-act="expand" aria-label="Agrandir">' + icon('expand') + '</button></div></div>' +
+      '<div class="rr-widget__state"><div><span class="rr-pill" data-role="pill"></span><p class="rr-widget__headline" data-role="headline"></p></div>' +
+      '<div class="rr-metric"><span data-role="count"></span><small>incidents</small></div></div>' +
+      '<div data-role="alert"></div>' +
+      '<div class="rr-more"><div><div class="rr-more__inner">' +
+      '<div class="rr-seg" role="group" aria-label="Vue"><span class="rr-thumb"></span><button aria-pressed="true" data-tab="fav">Favoris</button><button aria-pressed="false" data-tab="ev">Événements</button><button aria-pressed="false" data-tab="map">Carte</button></div>' +
+      '<div data-role="panel" class="rr-panel"></div></div></div></div>' +
+      '<div class="rr-widget__foot"><span class="rr-fresh"><span class="rr-live"></span><span class="rr-time" data-role="time"></span></span><span class="rr-dots" data-role="dots"></span></div></div>';
+    var w = root.firstChild, q = function (r) { return w.querySelector('[data-role="' + r + '"]'); };
+    function pill(el, st, txt) {
+      el.setAttribute('data-status', st);
+      el.innerHTML = '<span class="rr-swap">' + icon(st, 14) + (txt || statusLabel[st]) + '</span>';
+    }
+    function render(first) {
+      var sc = scenarios[i];
+      pill(q('pill'), sc.status);
+      var h = q('headline'); h.innerHTML = '<span class="rr-swap">' + sc.headline + '</span>';
+      var c = q('count'), to = sc.count, from = first ? to : +c.textContent || 0;
+      if (from === to || reduced()) c.textContent = to; else {
+        var t0 = performance.now(); (function step(t) { var k = Math.min(1, (t - t0) / 360); c.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); })(t0);
+      }
+      var a = q('alert');
+      if (sc.alert) {
+        var e = demo.events.filter(function (x) { return x.id === sc.alert; })[0];
+        var st = sc.status === 'ok' ? 'ok' : (sc.status === 'major' ? 'major' : e.status);
+        a.innerHTML = '<a class="rr-alert rr-swap" data-status="' + st + '" tabindex="0"><span class="rr-alert__icon">' + icon(st) + '</span><span><span class="rr-alert__title">' + tag(e.line) + ' ' + e.title + '</span><br><span class="rr-alert__meta">' + e.where + ' · ' + e.eta + '</span></span></a>';
+      } else a.innerHTML = '<div class="rr-alert rr-swap" data-status="ok" style="cursor:default"><span class="rr-alert__icon">' + icon('ok') + '</span><span class="rr-alert__meta">Aucun incident sur vos 4 favoris.</span></div>';
+      q('time').textContent = 'Màj ' + hhmm(at);
+      q('dots').innerHTML = demo.favorites.map(function (f) { var s = sc.status === 'ok' ? 'ok' : f.status; return '<span data-status="' + s + '" title="' + (f.code ? f.code + ' · ' : '') + f.name + '"></span>'; }).join('');
+      panel();
+    }
+    function panel() {
+      var p = q('panel'), sc = scenarios[i], html = '';
+      if (tab === 'fav') html = demo.favorites.map(function (f) {
+        var s = sc.status === 'ok' ? 'ok' : f.status;
+        return '<div class="rr-fav rr-swap"><span class="rr-pill rr-pill--dot" data-status="' + s + '"></span><span class="rr-fav__name">' + (f.code ? '<span class="rr-line">' + f.code + '</span> ' : '') + f.name + '</span><span class="rr-fav__note">' + (s === 'ok' ? 'Normal' : f.note) + '</span></div>';
+      }).join('');
+      if (tab === 'ev') html = demo.events.map(function (e) {
+        return '<div class="rr-fav rr-swap" data-status="' + e.status + '"><span class="rr-alert__icon" style="color:var(--c)">' + icon(e.status, 14) + '</span><span class="rr-fav__name">' + e.title + '<br><span class="rr-fav__note">' + e.line + ' · ' + e.where + '</span></span><span class="rr-time">' + e.since + '</span></div>';
+      }).join('');
+      if (tab === 'map') html = '<div class="rr-swap rr-mapwrap">' + map() + '<div class="rr-maptip rr-time">Schéma fictif · touchez une gare</div></div>';
+      p.innerHTML = html;
+      if (tab === 'map') Array.prototype.forEach.call(p.querySelectorAll('.rr-node'), function (n) {
+        var show = function () { p.querySelector('.rr-maptip').textContent = n.getAttribute('data-name') + ' · exemple fictif'; };
+        n.addEventListener('mouseenter', show); n.addEventListener('focus', show); n.addEventListener('click', show);
+      });
+    }
+    function thumb() {
+      var b = w.querySelector('.rr-seg [aria-pressed="true"]'), t = w.querySelector('.rr-thumb');
+      t.style.left = b.offsetLeft + 'px'; t.style.width = b.offsetWidth + 'px';
+    }
+    w.addEventListener('click', function (ev) {
+      var b = ev.target.closest('button'); if (!b) return;
+      if (b.dataset.act === 'refresh') {
+        b.classList.remove('rr-spin'); void b.offsetWidth; b.classList.add('rr-spin');
+        setTimeout(function () { i = (i + 1) % scenarios.length; at = new Date(); render(false); }, reduced() ? 0 : 420);
+      }
+      if (b.dataset.act === 'expand') {
+        expanded = !expanded; w.setAttribute('data-expanded', expanded);
+        b.innerHTML = icon(expanded ? 'collapse' : 'expand'); b.setAttribute('aria-label', expanded ? 'Réduire' : 'Agrandir');
+        requestAnimationFrame(thumb);
+      }
+      if (b.dataset.tab) {
+        tab = b.dataset.tab; Array.prototype.forEach.call(w.querySelectorAll('.rr-seg button'), function (x) { x.setAttribute('aria-pressed', x === b); });
+        thumb(); panel();
+      }
+    });
+    render(true);
+    if (expanded) { var eb = w.querySelector('[data-act="expand"]'); eb.innerHTML = icon('collapse'); eb.setAttribute('aria-label', 'Réduire'); }
+    requestAnimationFrame(thumb);
+    return { next: function () { w.querySelector('[data-act="refresh"]').click(); } };
+  }
+
+  window.RailRadar = { icon: icon, mark: mark, statusLabel: statusLabel, demo: demo, hhmm: hhmm, reducedMotion: reduced, widget: widget, map: map, tag: tag };
+})();
+
+</script>
+<script>
+const { icon, mark } = window.RailRadar;
+/* ===== RailRadar — couche de données ===== */
+const FEEDS = {
+  tu: 'https://proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-trip-updates',
+  sx: 'https://proxy.transport.data.gouv.fr/resource/sncf-siri-lite-situation-exchange'
+};
+const TZ = 'Europe/Paris';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[-'’]/g, ' ').replace(/\s+/g, ' ').trim();
+const fmtT = (sec, o) => sec ? new Intl.DateTimeFormat('fr-FR', Object.assign({ hour: '2-digit', minute: '2-digit', timeZone: TZ }, o || {})).format(new Date(sec * 1000)) : '';
+const fmtD = ms => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ }).format(new Date(ms));
+const mins = s => Math.round(s / 60);
+
+/* --- Décodeur GTFS-RT minimal (protobuf), sans dépendance --- */
+function pbReader(buf) {
+  let p = 0;
+  const u8 = buf;
+  const varint = () => {
+    let r = 0, m = 1, b, n = 0, lo = 0;
+    do { b = u8[p++]; if (n < 5) lo |= (b & 127) << (7 * n); r += (b & 127) * m; m *= 128; n++; } while (b & 128);
+    return n > 8 ? (lo | 0) : r; // entier négatif encodé sur 10 octets -> int32 signé
+  };
+  return {
+    end: () => p,
+    pos: () => p,
+    msg(end, onField) {
+      while (p < end) {
+        const key = varint(), f = Math.floor(key / 8), wt = key & 7;
+        if (wt === 0) onField(f, 'v', varint());
+        else if (wt === 2) { const len = varint(), s = p; p += len; onField(f, 'b', s, s + len); }
+        else if (wt === 1) p += 8; else if (wt === 5) p += 4; else throw new Error('wt ' + wt);
+      }
+    },
+    str(s, e) { return new TextDecoder().decode(u8.subarray(s, e)); },
+    sub(s, e, cb) { const save = p; p = s; this.msg(e, cb); p = save; }
+  };
+}
+const int32 = v => (v % 4294967296) | 0; // varint 64 bits -> int32 signé
+function decodeTripUpdates(ab) {
+  const u8 = new Uint8Array(ab), R = pbReader(u8), trips = []; let ts = 0;
+  R.msg(u8.length, (f, t, a, b) => {
+    if (f === 1 && t === 'b') R.sub(a, b, (f2, t2, v) => { if (f2 === 3) ts = v; });
+    if (f === 2 && t === 'b') R.sub(a, b, (f2, t2, a2, b2) => {
+      if (f2 !== 3 || t2 !== 'b') return;
+      const trip = ['', '', '', 0, []];
+      R.sub(a2, b2, (f3, t3, a3, b3) => {
+        if (f3 === 1 && t3 === 'b') R.sub(a3, b3, (f4, t4, a4, b4) => {
+          if (f4 === 1) trip[0] = R.str(a4, b4); else if (f4 === 2) trip[1] = R.str(a4, b4); else if (f4 === 3) trip[2] = R.str(a4, b4); else if (f4 === 4) trip[3] = a4;
+        });
+        if (f3 === 2 && t3 === 'b') {
+          const st = ['', 0, 0, 0, 0, 0];
+          R.sub(a3, b3, (f4, t4, a4, b4) => {
+            if ((f4 === 2 || f4 === 3) && t4 === 'b') R.sub(a4, b4, (f5, t5, v) => {
+              if (f5 === 1) st[f4 === 2 ? 2 : 4] = int32(v); if (f5 === 2) st[f4 === 2 ? 1 : 3] = v;
+            });
+            if (f4 === 4) st[0] = R.str(a4, b4); if (f4 === 5) st[5] = a4;
+          });
+          trip[4].push(st);
+        }
+      });
+      trips.push(trip);
+    });
+  });
+  return { tuTimestamp: ts, trips };
+}
+function parseSX(text) {
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  const NS = 'http://www.siri.org.uk/siri';
+  const kids = (el, n) => Array.prototype.filter.call(el.children, c => c.localName === n);
+  const fr = (el, n) => { const k = kids(el, n); const f = k.find(x => (x.getAttribute('xml:lang') || '').toUpperCase() === 'FR') || k[0]; return f ? f.textContent : ''; };
+  const txt = (el, n) => { const k = el.getElementsByTagNameNS(NS, n)[0]; return k ? k.textContent : ''; };
+  const all = (el, n) => Array.from(new Set(Array.prototype.map.call(el.getElementsByTagNameNS(NS, n), x => x.textContent).filter(Boolean))).sort();
+  const situations = Array.prototype.map.call(doc.getElementsByTagNameNS(NS, 'PtSituationElement'), s => {
+    const vp = kids(s, 'ValidityPeriod')[0];
+    return { id: txt(s, 'SituationNumber'), region: (kids(s, 'ParticipantRef')[0] || {}).textContent || '', created: txt(s, 'CreationTime'),
+      start: vp ? txt(vp, 'StartTime') : '', end: vp ? txt(vp, 'EndTime') : '', summary: fr(s, 'Summary'), desc: fr(s, 'Description'), detail: fr(s, 'Detail'),
+      trains: all(s, 'TrainNumberRef'), stops: all(s, 'StopPointRef') };
+  });
+  return { sxTimestamp: txt(doc.documentElement, 'ResponseTimestamp'), situations };
+}
+async function fetchWithProgress(url, kind, onProgress) {
+  const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 25000);
+  try {
+    const r = await fetch(url, { signal: ctl.signal, cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    if (!r.body || !r.body.getReader) return kind === 'text' ? r.text() : r.arrayBuffer();
+    const rd = r.body.getReader(), parts = []; let n = 0;
+    for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onProgress && onProgress(n); }
+    const out = new Uint8Array(n); let o = 0; for (const p of parts) { out.set(p, o); o += p.length; }
+    return kind === 'text' ? new TextDecoder().decode(out) : out.buffer;
+  } finally { clearTimeout(to); }
+}
+
+/* --- Classement d'un message de perturbation --- */
+function classify(text) {
+  const t = norm(text);
+  if (/supprim|annul|interromp|ne circule pas|circulation (est )?(impossible|arretee)|bagage abandonne|accident|obstacle|heurt|colis suspect|panne de signalisation|greve|mouvement social/.test(t)) return 'major';
+  if (/travaux|chantier|intervention sur (les )?voies|substitu|remplace par (des )?(cars|autocars|bus)|changement de service|modification|horaires modifies|arret deporte|deporte/.test(t)) return 'works';
+  if (/retard|ralenti|affluence|complet|decale|perturb|reprise progressive|non desservi|ne dessert pas|hors quai|places sont limitees|queue du train/.test(t)) return 'delay';
+  return 'unknown';
+}
+const KIND = { 'Train TER': 'TER', 'TGV INOUI': 'TGV INOUI', 'Car TER': 'Car TER', 'INTERCITES': 'Intercités', 'OUIGO': 'OUIGO', 'ICE': 'ICE', 'Lyria': 'Lyria', 'TramTrain': 'Tram-train', 'Train': 'Train', 'Car à réservation': 'Car', 'Navette': 'Navette' };
+const plainText = html => { const d = new DOMParser().parseFromString('<body>' + (html || '').replace(/<br\s*\/?>/gi, '\n').replace(/<\/p>/gi, '\n') + '</body>', 'text/html'); return (d.body.textContent || '').replace(/\n{3,}/g, '\n\n').trim(); };
+const STATUS_RANK = { ok: 0, unknown: 1, works: 2, delay: 3, major: 4 };
+const worst = list => list.reduce((w, s) => STATUS_RANK[s] > STATUS_RANK[w] ? s : w, 'ok');
+
+/* --- Modèle normalisé --- */
+function buildModel(raw, stations, nowMs) {
+  const now = nowMs / 1000;
+  const st = new Map(stations.map(s => [s[0], { uic: s[0], name: s[1], lat: s[2], lon: s[3], key: norm(s[1]) }]));
+  const trains = [], byNum = new Map(), byStation = new Map();
+  for (const [id, startTime, startDate, rel, stops] of raw.trips) {
+    const m = /^OCESN(\d+)/.exec(id); const num = m ? m[1] : id.slice(0, 12);
+    const ids = /::(\d{8}):(\d{8}):/.exec(id);
+    let kind = '';
+    const ss = stops.map(s => {
+      const i = s[0].lastIndexOf('-'); const pre = s[0].slice(0, i).replace('StopPoint:OCE', ''); if (!kind && KIND[pre]) kind = KIND[pre];
+      const uic = s[0].slice(i + 1);
+      return { uic, name: (st.get(uic) || {}).name || '', arr: s[1], dep: s[3], delay: Math.max(s[2], s[4]), skipped: s[5] === 1 };
+    });
+    const known = ss.filter(s => s.name);
+    const first = ss[0] || {}, last = ss[ss.length - 1] || {};
+    const t0 = first.dep || first.arr || 0, t1 = last.arr || last.dep || 0;
+    const nextIdx = ss.findIndex(s => (s.arr || s.dep) >= now);
+    const cur = ss[nextIdx >= 0 ? nextIdx : ss.length - 1] || { delay: 0 };
+    const maxDelay = ss.reduce((m, s) => Math.max(m, s.delay), 0);
+    const canceled = rel === 3, skipped = ss.filter(s => s.skipped).length;
+    const delayNow = Math.max(0, cur.delay || 0);
+    const status = canceled ? 'major' : (delayNow >= 1800 ? 'major' : (delayNow >= 300 || skipped ? 'delay' : 'ok'));
+    const origin = (st.get(ids && ids[1]) || {}).name || (known[0] || {}).name || '';
+    const dest = (st.get(ids && ids[2]) || {}).name || (known[known.length - 1] || {}).name || '';
+    const tr = { id, num, kind: kind || 'Train', date: startDate, stops: ss, t0, t1, running: t0 <= now && now <= t1 + 600, delayNow, maxDelay, canceled, skipped, status, origin, dest, sits: [] };
+    trains.push(tr);
+    if (!byNum.has(num)) byNum.set(num, []); byNum.get(num).push(tr);
+    ss.forEach((s, i) => { if (!s.name) return; if (!byStation.has(s.uic)) byStation.set(s.uic, []); byStation.get(s.uic).push({ tr, i }); });
+  }
+  const sits = raw.situations.map(s => {
+    const start = Date.parse(s.start) || 0, end = Date.parse(s.end) || Infinity;
+    const detail = plainText(s.detail || s.desc);
+    const title = (s.summary || '').replace(/^[^\p{L}\p{N}]+/u, '').trim();
+    const generic = !title || /^plus d.?info/i.test(norm(title).replace(/\s/g, ' ')) || /^plus d/.test(norm(title));
+    const status = classify(title + ' ' + detail);
+    return { id: s.id, region: s.region, start, end, created: Date.parse(s.created) || 0, title: generic ? (detail.split(/[.\n]/)[0] || 'Information') : title,
+      detail, status, active: start <= nowMs && nowMs <= end, upcoming: start > nowMs, trainNums: s.trains, stopUics: s.stops, trains: [], stations: [] };
+  });
+  for (const s of sits) {
+    s.trains = s.trainNums.flatMap(n => byNum.get(n) || []);
+    s.trains.forEach(t => t.sits.push(s));
+    s.stations = s.stopUics.map(u => st.get(u)).filter(Boolean);
+    if (s.status === 'major' && s.trains.length) s.trains.forEach(t => { if (s.active && /supprim/.test(norm(s.title + s.detail)) && !t.canceled) t.status = worst([t.status, 'major']); });
+  }
+  const sitByStation = new Map();
+  for (const s of sits) for (const x of s.stations) { if (!sitByStation.has(x.uic)) sitByStation.set(x.uic, []); sitByStation.get(x.uic).push(s); }
+  const sameName = new Map(); for (const s of st.values()) { if (!sameName.has(s.name)) sameName.set(s.name, []); sameName.get(s.name).push(s.uic); }
+  const uicsOf = uic => { const s = st.get(uic); return s ? sameName.get(s.name) : [uic]; };
+  const stationInfo = uic => {
+    const s = st.get(uic); if (!s) return null;
+    const calls = uicsOf(uic).flatMap(u => byStation.get(u) || []).map(({ tr, i }) => ({ tr, stop: tr.stops[i], i })).filter(c => { const t = c.stop.dep || c.stop.arr; return t >= now - 1800 && t <= now + 3 * 3600; })
+      .sort((a, b) => ((a.stop.dep || a.stop.arr) - a.stop.delay) - ((b.stop.dep || b.stop.arr) - b.stop.delay));
+    const delayed = calls.filter(c => c.stop.delay >= 300).length, canceled = calls.filter(c => c.tr.canceled || c.stop.skipped).length;
+    const ssits = Array.from(new Set(uicsOf(uic).flatMap(u => sitByStation.get(u) || []))).filter(x => x.active);
+    const status = worst([canceled >= 2 ? 'major' : (canceled ? 'delay' : 'ok'), delayed ? 'delay' : 'ok', ...ssits.map(x => x.status === 'unknown' ? 'ok' : x.status)]);
+    return Object.assign({}, s, { calls, delayed, canceled, sits: ssits, status });
+  };
+  const routeInfo = (a, b) => {
+    const A = st.get(a), B = st.get(b); if (!A || !B) return null;
+    const res = [];
+    const bs = new Set(uicsOf(b));
+    for (const { tr, i } of uicsOf(a).flatMap(u => byStation.get(u) || [])) {
+      const j = tr.stops.findIndex((s, k) => k > i && bs.has(s.uic));
+      if (j < 0) continue;
+      const t = tr.stops[i].dep || tr.stops[i].arr;
+      if (t < now - 1800 || t > now + 6 * 3600) continue;
+      res.push({ tr, from: tr.stops[i], to: tr.stops[j] });
+    }
+    res.sort((x, y) => (x.from.dep || x.from.arr) - (y.from.dep || y.from.arr));
+    const status = worst(res.map(r => r.tr.canceled || r.from.skipped || r.to.skipped ? 'major' : (r.to.delay >= 1800 ? 'major' : r.to.delay >= 300 ? 'delay' : 'ok')));
+    return { a: A, b: B, trips: res, status, delayed: res.filter(r => r.to.delay >= 300).length, canceled: res.filter(r => r.tr.canceled).length };
+  };
+  const active = sits.filter(s => s.active);
+  const today = trains.filter(t => t.t1 >= now - 3600);
+  return {
+    source: raw.kind, at: Math.max((raw.tuTimestamp || 0) * 1000, Date.parse(raw.sxTimestamp) || 0), tuAt: (raw.tuTimestamp || 0) * 1000, sxAt: Date.parse(raw.sxTimestamp) || 0,
+    stations: st, trains, byNum, sits, active, stationInfo, routeInfo,
+    stats: {
+      trains: trains.length, running: trains.filter(t => t.running).length,
+      delayed: today.filter(t => !t.canceled && t.delayNow >= 300).length, canceled: trains.filter(t => t.canceled).length,
+      major: active.filter(s => s.status === 'major').length, works: active.filter(s => s.status === 'works').length, delaySits: active.filter(s => s.status === 'delay').length
+    },
+    searchStations(q, n) {
+      const k = norm(q); if (!k) return [];
+      const out = [];
+      for (const s of st.values()) { const i = s.key.indexOf(k); if (i < 0) continue; out.push([i === 0 ? 0 : (s.key.includes(' ' + k) ? 1 : 2), (byStation.get(s.uic) || []).length, s]); }
+      out.sort((x, y) => x[0] - y[0] || y[1] - x[1]);
+      const seen = new Set(); return out.filter(x => !seen.has(x[2].name) && seen.add(x[2].name)).slice(0, n || 8).map(x => x[2]);
+    },
+    hub(uic) { return uicsOf(uic).reduce((n, u) => n + (byStation.get(u) || []).length, 0); },
+    byStation
+  };
+}
+
+/* ===== RailRadar — interface ===== */
+{
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('rr.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem('rr.' + k, JSON.stringify(v)); } catch (e) {} }
+};
+const LABEL = { ok: 'Normal', delay: 'Perturbé', major: 'Interrompu', works: 'Travaux', unknown: 'Info' };
+const SIT_LABEL = { ok: 'Normal', delay: 'Retards', major: 'Grave', works: 'Travaux', unknown: 'Info' };
+const pill = (s, txt, sm) => `<span class="rr-pill${sm ? ' rr-pill--sm' : ''}" data-status="${s}">${icon(s, sm ? 12 : 14)}${esc(txt || LABEL[s])}</span>`;
+const delayTxt = d => d >= 60 ? `+${mins(d)} min` : (d <= -60 ? `${mins(d)} min` : 'à l’heure');
+const NAV_ICONS = {
+  accueil: '<path d="M2.5 7.5L8 3l5.5 4.5V13a.5.5 0 0 1-.5.5H9.6V10H6.4v3.5H3a.5.5 0 0 1-.5-.5z"/>',
+  perturbations: '<path d="M8 2l6.2 11H1.8z"/><path d="M8 6.6v3"/><path d="M8 11.6v.1"/>',
+  carte: '<path d="M1.8 4l4-1.6 4.4 1.6 4-1.6v9.6l-4 1.6-4.4-1.6-4 1.6z"/><path d="M5.8 2.4v9.6M10.2 4v9.6"/>',
+  autour: '<circle cx="8" cy="8" r="2.2"/><circle cx="8" cy="8" r="5.8"/><path d="M8 .8v2M8 13.2v2M.8 8h2M13.2 8h2"/>',
+  plus: '<circle cx="3.4" cy="8" r="1"/><circle cx="8" cy="8" r="1"/><circle cx="12.6" cy="8" r="1"/>'
+};
+const navIcon = k => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICONS[k]}</svg>`;
+
+/* ---------- État ---------- */
+const DEFAULT_FAVS = [
+  { type: 'station', id: '87723197' },
+  { type: 'route', a: '87723197', b: '87747006' },
+  { type: 'station', id: '87686006' }
+];
+const S = {
+  M: null, stations: null, favs: store.get('favs', DEFAULT_FAVS), cfg: Object.assign({ theme: 'auto', refresh: 60, notify: true, threshold: 10, notifyWorks: false }, store.get('cfg', {})),
+  liveBlocked: false, loading: false, lastError: '', filter: 'all', q: '', here: null, notified: store.get('notified', {})
+};
+const saveFavs = () => store.set('favs', S.favs);
+const favKey = f => f.type === 'route' ? `r:${f.a}:${f.b}` : `${f.type[0]}:${f.id}`;
+const isFav = f => S.favs.some(x => favKey(x) === favKey(f));
+function toggleFav(f) { if (isFav(f)) S.favs = S.favs.filter(x => favKey(x) !== favKey(f)); else S.favs.push(f); saveFavs(); toast(isFav(f) ? 'Ajouté aux favoris' : 'Retiré des favoris', 'ok'); render(); }
+
+function applyTheme() {
+  const t = S.cfg.theme, root = document.documentElement;
+  if (t === 'auto') { if (root.dataset.rrTheme) { root.removeAttribute('data-theme'); delete root.dataset.rrTheme; } }
+  else { root.setAttribute('data-theme', t); root.dataset.rrTheme = '1'; }
+}
+
+/* ---------- Chargement ---------- */
+async function load(manual) {
+  if (S.loading) return; S.loading = true; updateTop();
+  const prog = $('#prog i');
+  let raw = null;
+  try {
+    if (!S.liveBlocked) {
+      const [ab, sx] = await Promise.all([
+        fetchWithProgress(FEEDS.tu, 'ab', n => prog && (prog.style.width = Math.min(60, n / 9000) + '%')),
+        fetchWithProgress(FEEDS.sx, 'text', n => prog && (prog.style.width = Math.min(95, 60 + n / 70000) + '%'))
+      ]);
+      raw = Object.assign({ kind: 'live' }, decodeTripUpdates(ab), parseSX(sx));
+    }
+  } catch (e) { S.liveBlocked = true; S.lastError = String(e && e.message || e); }
+  if (!raw) {
+    try { raw = await (await fetch('snapshot.json')).json(); }
+    catch (e) { S.lastError = 'Aucune source disponible'; }
+  }
+  if (raw) {
+    const prev = S.M;
+    S.M = buildModel(raw, S.stations, raw.kind === 'live' ? Date.now() : raw.tuTimestamp * 1000);
+    record(prev);
+    if (prev) notifyCheck();
+  }
+  S.loading = false; render();
+  if (manual) toast(S.M && S.M.source === 'live' ? 'Données à jour' : 'Instantané : pas de nouvelle donnée', S.M && S.M.source === 'live' ? 'ok' : 'unknown');
+}
+const nowMs = () => S.M && S.M.source !== 'live' ? S.M.tuAt : Date.now();
+
+/* ---------- Favoris : résolution ---------- */
+function resolveFav(f) {
+  const M = S.M;
+  if (f.type === 'station') {
+    const s = M.stationInfo(f.id); if (!s) return null;
+    const note = s.canceled ? `${s.canceled} suppression${s.canceled > 1 ? 's' : ''} · ${s.delayed} en retard` : s.delayed ? `${s.delayed} train${s.delayed > 1 ? 's' : ''} en retard sur ${s.calls.length}` : `${s.calls.length} passages prévus, à l’heure`;
+    return { f, kind: 'Gare', name: s.name, status: s.status, note, open: () => openStation(f.id) };
+  }
+  if (f.type === 'route') {
+    const r = M.routeInfo(f.a, f.b); if (!r) return null;
+    const note = r.trips.length ? (r.canceled ? `${r.canceled} suppression(s)` : r.delayed ? `${r.delayed} train(s) en retard sur ${r.trips.length}` : `${r.trips.length} trains, à l’heure`) : 'Aucun train dans les 6 h';
+    return { f, kind: 'Trajet', name: `${r.a.name} → ${r.b.name}`, status: r.trips.length ? r.status : 'unknown', note, open: () => openRoute(f.a, f.b) };
+  }
+  if (f.type === 'train') {
+    const t = (M.byNum.get(f.id) || [])[0];
+    if (!t) return { f, kind: 'Train', name: 'Train ' + f.id, status: 'unknown', note: 'Pas de circulation dans le flux aujourd’hui', open: () => toast('Ce train n’apparaît pas dans le flux du jour', 'unknown') };
+    return { f, kind: t.kind + ' ' + t.num, name: `${t.origin} → ${t.dest}`, status: t.status, note: t.canceled ? 'Supprimé' : delayTxt(t.delayNow), open: () => openTrain(t.num) };
+  }
+}
+const favRows = () => S.favs.map(resolveFav).filter(Boolean);
+
+/* ---------- Rendu : cadre ---------- */
+const ROUTES = ['accueil', 'perturbations', 'carte', 'autour', 'plus', 'historique', 'reglages', 'widget'];
+const route = () => { const h = location.hash.slice(1); return ROUTES.includes(h) ? h : 'accueil'; };
+function updateTop() {
+  const b = $('#srcbtn'); if (!b) return;
+  if (!S.M) { b.innerHTML = '<span class="rr-time">Chargement…</span>'; return; }
+  const live = S.M.source === 'live';
+  b.innerHTML = `<span class="rr-fresh"><span class="rr-live"${live ? '' : ' data-stale="true"'}></span><span class="rr-time">${live ? 'Direct' : 'Instantané'} · ${fmtD(S.M.at).replace(/^.*?(\d\d:\d\d)$/, '$1')}</span></span>`;
+  const r = $('#refresh'); r && r.classList.toggle('rr-spin', S.loading);
+}
+function render() {
+  const r = route();
+  document.body.classList.toggle('widget-mode', r === 'widget');
+  $$('.nav a').forEach(a => a.setAttribute('aria-current', a.dataset.r === r || (a.dataset.r === 'plus' && ['plus', 'historique', 'reglages'].includes(r)) ? 'page' : 'false'));
+  updateTop();
+  const main = $('#main');
+  if (!S.M) { main.innerHTML = `<div class="loading"><div>${mark(40)}</div><div>Lecture des flux temps réel…</div><div class="bar" id="prog"><i></i></div></div>`; return; }
+  const html = ({ accueil: vHome, perturbations: vEvents, carte: vMap, autour: vAround, plus: vMore, historique: vHistory, reglages: vSettings, widget: vWidget })[r]();
+  main.innerHTML = `<div class="view">${html}</div>`;
+  ({ carte: mountMap, perturbations: mountEvents, accueil: mountHome, widget: mountWidget, reglages: mountSettings, autour: mountAround })[r]?.();
+}
+const sourceBanner = () => S.M.source === 'live' ? '' :
+  `<div class="banner">${icon('unknown')}<span><b style="color:var(--ink)">Instantané réel, figé au ${fmtD(S.M.at)}.</b> Cette fenêtre (aperçu Claude) n’a pas le droit d’interroger les flux en direct. Les données sont vraies mais ne bougent pas. Une fois l’app hébergée, elle passe automatiquement en direct.</span></div>`;
+
+/* ---------- Accueil ---------- */
+function vHome() {
+  const M = S.M, rows = favRows();
+  const g = rows.length ? worst(rows.map(r => r.status === 'unknown' ? 'ok' : r.status)) : 'ok';
+  const hit = rows.filter(r => r.status !== 'ok' && r.status !== 'unknown');
+  const head = { ok: 'Trafic normal sur vos favoris', delay: 'Trafic perturbé sur vos favoris', major: 'Perturbation importante sur vos favoris', works: 'Travaux sur vos favoris' }[g];
+  const top = hit.sort((a, b) => STATUS_RANK[b.status] - STATUS_RANK[a.status])[0];
+  const st = M.stats;
+  const late = M.trains.filter(t => !t.canceled && t.running).sort((a, b) => b.delayNow - a.delayNow).slice(0, 5);
+  return `${sourceBanner()}
+  <div class="grid2">
+    <section>
+      <div class="hero" data-status="${g}">
+        <div class="hero__state"><div>${pill(g)}<p class="hero__h">${head}</p></div>
+          <div class="rr-metric">${hit.length}<small>favori${hit.length > 1 ? 's' : ''} touché${hit.length > 1 ? 's' : ''}</small></div></div>
+        ${top ? `<button class="rr-alert" data-status="${top.status}" data-fav="${S.favs.indexOf(top.f)}" style="border:0;width:calc(100% - 16px);text-align:left"><span class="rr-alert__icon">${icon(top.status)}</span><span><span class="rr-alert__title">${esc(top.name)}</span><br><span class="rr-alert__meta">${esc(top.note)}</span></span></button>` :
+          `<div class="rr-alert" data-status="ok" style="cursor:default"><span class="rr-alert__icon">${icon('ok')}</span><span class="rr-alert__meta">Aucune perturbation détectée sur vos ${rows.length} favoris.</span></div>`}
+        <div class="hero__foot"><span class="rr-data rr-data--confirmed">${M.source === 'live' ? 'Flux officiel en direct' : 'Flux officiel · instantané'}</span><span class="rr-time">Màj ${fmtD(M.at)}</span></div>
+      </div>
+      <h2 style="display:flex;align-items:center;justify-content:space-between">Mes favoris <button class="rr-btn rr-btn--primary" id="add" style="height:36px">Ajouter</button></h2>
+      <div class="list" id="favs">${rows.length ? rows.map((r, i) => `
+        <button class="item" data-status="${r.status}" data-fav="${S.favs.indexOf(r.f)}">
+          <span class="item__icon">${icon(r.status)}</span>
+          <span class="item__t"><span class="rr-line">${esc(r.kind)}</span>${esc(r.name)}</span>
+          <span class="item__r">${pill(r.status, null, true)}</span>
+          <span class="item__m">${esc(r.note)}</span>
+        </button>`).join('') : '<div class="empty">Aucun favori. Ajoutez une gare, un trajet ou un numéro de train.</div>'}</div>
+    </section>
+    <section>
+      <h2 style="margin-top:0">Le réseau en ce moment</h2>
+      <div class="kpis">
+        <div class="kpi"><b>${st.running}</b><span>trains en circulation suivis</span></div>
+        <div class="kpi" data-status="delay"><b>${st.delayed}</b><span>en retard de 5 min ou plus</span></div>
+        <div class="kpi" data-status="major"><b>${st.canceled}</b><span>trains supprimés</span></div>
+        <div class="kpi" data-status="works"><b>${st.works}</b><span>messages travaux actifs</span></div>
+      </div>
+      <h2>Plus gros retards en cours</h2>
+      <div class="list">${late.map(t => trainItem(t)).join('') || '<div class="empty">Aucun retard notable.</div>'}</div>
+      <p class="faint" style="font-size:12px;margin-top:14px">Source : flux GTFS-RT et SIRI SX publiés par la SNCF sur transport.data.gouv.fr. RailRadar est un outil indépendant, sans lien avec la SNCF.</p>
+    </section>
+  </div>`;
+}
+const trainItem = t => `<button class="item" data-status="${t.status}" data-train="${esc(t.num)}">
+  <span class="item__icon">${icon(t.canceled ? 'major' : t.status)}</span>
+  <span class="item__t"><span class="rr-line">${esc(t.kind)} ${esc(t.num)}</span></span>
+  <span class="item__r"><span class="delay">${t.canceled ? 'Supprimé' : delayTxt(t.delayNow)}</span></span>
+  <span class="item__m">${esc(t.origin)} → ${esc(t.dest)}</span></button>`;
+function bindItems(root) {
+  root.addEventListener('click', e => {
+    const b = e.target.closest('[data-fav],[data-train],[data-station],[data-sit]'); if (!b) return;
+    if (b.dataset.fav != null) { const r = resolveFav(S.favs[+b.dataset.fav]); r && r.open(); }
+    else if (b.dataset.train) openTrain(b.dataset.train);
+    else if (b.dataset.station) openStation(b.dataset.station);
+    else if (b.dataset.sit) openSit(b.dataset.sit);
+  });
+}
+function mountHome() { bindItems($('#main')); $('#add').onclick = openAdd; }
+
+/* ---------- Perturbations ---------- */
+function vEvents() {
+  return `${sourceBanner()}<h1>Perturbations</h1><p class="lead">Messages officiels actifs et trains en difficulté, classés par gravité.</p>
+  <div class="toolbar"><label class="field" style="max-width:420px"><span class="faint">${icon('search')}</span><input id="q" placeholder="Gare, train, mot-clé…" value="${esc(S.q)}" autocomplete="off"></label></div>
+  <div class="toolbar" id="flt">${[['all', 'Tout'], ['major', 'Graves'], ['delay', 'Retards'], ['works', 'Travaux'], ['unknown', 'Infos'], ['late', 'Trains en retard'], ['soon', 'À venir']].map(([k, l]) => `<button class="rr-chip" data-f="${k}" aria-pressed="${S.filter === k}">${l} <span class="rr-count" data-n="${k}"></span></button>`).join('')}</div>
+  <div class="list" id="evlist"></div>`;
+}
+function mountEvents() {
+  const M = S.M, list = $('#evlist');
+  const counts = { all: M.active.length, major: 0, delay: 0, works: 0, unknown: 0, late: M.trains.filter(t => t.canceled || t.delayNow >= 300).length, soon: M.sits.filter(s => s.upcoming).length };
+  M.active.forEach(s => counts[s.status]++);
+  $$('[data-n]').forEach(x => x.textContent = counts[x.dataset.n]);
+  const draw = () => {
+    const q = norm(S.q);
+    let html = '';
+    if (S.filter === 'late') {
+      const ts = M.trains.filter(t => t.canceled || t.delayNow >= 300).filter(t => !q || norm(`${t.num} ${t.kind} ${t.origin} ${t.dest}`).includes(q)).sort((a, b) => (b.canceled - a.canceled) || b.delayNow - a.delayNow);
+      html = ts.slice(0, 200).map(trainItem).join('');
+    } else {
+      const pool = S.filter === 'soon' ? M.sits.filter(s => s.upcoming) : M.active.filter(s => S.filter === 'all' || s.status === S.filter);
+      const ss = pool.filter(s => !q || norm(`${s.title} ${s.detail} ${s.trainNums.join(' ')} ${s.stations.map(x => x.name).join(' ')}`).includes(q))
+        .sort((a, b) => STATUS_RANK[b.status] - STATUS_RANK[a.status] || b.created - a.created);
+      html = ss.slice(0, 200).map(sitItem).join('');
+    }
+    list.innerHTML = html || '<div class="empty">Rien à afficher pour ce filtre.</div>';
+  };
+  $('#flt').onclick = e => { const b = e.target.closest('[data-f]'); if (!b) return; S.filter = b.dataset.f; $$('#flt .rr-chip').forEach(x => x.setAttribute('aria-pressed', x === b)); draw(); };
+  $('#q').oninput = e => { S.q = e.target.value; draw(); };
+  bindItems(list); draw();
+}
+const where = s => s.stations.length ? s.stations.slice(0, 3).map(x => x.name).join(', ') + (s.stations.length > 3 ? ` +${s.stations.length - 3}` : '') : s.trainNums.length ? `Train${s.trainNums.length > 1 ? 's' : ''} ${s.trainNums.slice(0, 4).join(', ')}${s.trainNums.length > 4 ? '…' : ''}` : 'Message général';
+const sitItem = s => `<button class="item" data-status="${s.status}" data-sit="${esc(s.id)}">
+  <span class="item__icon">${icon(s.status)}</span>
+  <span class="item__t">${esc(s.title.length > 90 ? s.title.slice(0, 88) + '…' : s.title)}</span>
+  <span class="item__r"><span class="rr-time">${s.upcoming ? fmtD(s.start) : fmtT(s.start / 1000)}</span></span>
+  <span class="item__m">${esc(where(s))}</span></button>`;
+
+/* ---------- Fiches (bottom sheet) ---------- */
+function sheet(html) {
+  let sc = $('#scrim'), sh = $('#sheet');
+  sh.innerHTML = `<div class="sheet__grab"></div>${html}`;
+  sc.hidden = false; sh.hidden = false;
+  requestAnimationFrame(() => { sc.dataset.open = 'true'; sh.dataset.open = 'true'; });
+  sh.scrollTop = 0;
+  const close = $('[data-close]', sh); close && close.focus();
+}
+function closeSheet() {
+  const sc = $('#scrim'), sh = $('#sheet');
+  sc.dataset.open = 'false'; sh.dataset.open = 'false';
+  setTimeout(() => { if (sh.dataset.open !== 'true') { sc.hidden = true; sh.hidden = true; } }, 450);
+}
+const sheetHead = (title, sub, fav) => `<div class="sheet__head"><div style="flex:1"><div class="rr-overline" style="margin-bottom:4px">${esc(sub)}</div><h3>${esc(title)}</h3></div>
+  ${fav ? `<button class="rr-iconbtn" data-favtoggle aria-label="Favori" aria-pressed="${isFav(fav)}" style="width:44px;height:44px">${icon('star', 20)}</button>` : ''}
+  <button class="rr-iconbtn" data-close aria-label="Fermer" style="width:44px;height:44px">${icon('close', 20)}</button></div>`;
+function wireSheet(fav) {
+  const sh = $('#sheet');
+  sh.onclick = e => {
+    if (e.target.closest('[data-close]')) return closeSheet();
+    if (fav && e.target.closest('[data-favtoggle]')) { toggleFav(fav); const b = $('[data-favtoggle]', sh); b && b.setAttribute('aria-pressed', isFav(fav)); return; }
+    const b = e.target.closest('[data-train],[data-station],[data-sit]'); if (!b) return;
+    if (b.dataset.train) openTrain(b.dataset.train); else if (b.dataset.station) openStation(b.dataset.station); else openSit(b.dataset.sit);
+  };
+}
+function openStation(uic) {
+  const s = S.M.stationInfo(uic); if (!s) return;
+  const fav = { type: 'station', id: uic };
+  const rows = s.calls.slice(0, 40).map(c => {
+    const t = c.tr, dep = c.stop.dep || c.stop.arr, last = c.i === t.stops.length - 1;
+    const st = t.canceled || c.stop.skipped ? 'major' : c.stop.delay >= 1800 ? 'major' : c.stop.delay >= 300 ? 'delay' : 'ok';
+    return `<button class="item" data-status="${st}" data-train="${esc(t.num)}" style="padding:10px 12px">
+      <span class="rr-time" style="color:var(--ink);font-size:14px;width:44px">${fmtT(dep - (c.stop.delay || 0))}</span>
+      <span class="item__t"><span class="rr-line">${esc(t.kind)} ${esc(t.num)}</span>${last ? 'Arrivée de ' + esc(t.origin) : esc(t.dest)}</span>
+      <span class="item__r"><span class="delay">${t.canceled ? 'Supprimé' : c.stop.skipped ? 'Non desservi' : delayTxt(c.stop.delay)}</span></span>
+      <span class="item__m">${c.stop.delay >= 60 ? 'Prévu ' + fmtT(dep) : ''}</span></button>`;
+  }).join('');
+  sheet(`${sheetHead(s.name, 'Gare', fav)}
+    <div class="tags">${pill(s.status)}<span class="rr-data rr-data--confirmed">${S.M.source === 'live' ? 'Direct' : 'Instantané'} · ${fmtT(S.M.at / 1000)}</span></div>
+    <dl class="kv"><dt>Passages (3 h)</dt><dd>${s.calls.length}</dd><dt>En retard</dt><dd>${s.delayed}</dd><dt>Supprimés / non desservis</dt><dd>${s.canceled}</dd></dl>
+    ${s.sits.length ? `<h2 style="margin-top:12px">Messages</h2><div class="list">${s.sits.map(sitItem).join('')}</div>` : ''}
+    <h2 style="margin-top:16px">Départs et passages</h2><div class="list">${rows || '<div class="empty">Aucun train dans le flux pour les 3 prochaines heures. Le flux temps réel ne couvre que les trains ayant une information du jour.</div>'}</div>`);
+  wireSheet(fav);
+}
+function openTrain(num) {
+  const t = (S.M.byNum.get(num) || [])[0]; if (!t) return toast('Train introuvable dans le flux', 'unknown');
+  const fav = { type: 'train', id: num };
+  const now = nowMs() / 1000;
+  const items = t.stops.map((s, i) => {
+    const tt = s.dep || s.arr, past = tt < now;
+    const st = s.skipped ? 'major' : s.delay >= 1800 ? 'major' : s.delay >= 300 ? 'delay' : 'ok';
+    return `<li data-status="${st}"><span class="rr-time" style="color:${past ? 'var(--ink-faint)' : 'var(--ink)'}">${fmtT(tt)}</span><span class="dot" style="--c:var(--${'status-' + st})"></span>
+      <span class="${s.skipped ? 'skip' : ''}" style="font-weight:${i === 0 || i === t.stops.length - 1 ? 700 : 500}">${esc(s.name || 'Arrêt ' + s.uic)}</span>
+      <span class="delay" style="color:var(--c)">${s.skipped ? 'Non desservi' : s.delay >= 60 ? '+' + mins(s.delay) : ''}</span></li>`;
+  }).join('');
+  sheet(`${sheetHead(`${t.origin} → ${t.dest}`, `${t.kind} ${t.num}`, fav)}
+    <div class="tags">${pill(t.canceled ? 'major' : t.status, t.canceled ? 'Supprimé' : t.delayNow >= 300 ? 'Retard ' + mins(t.delayNow) + ' min' : 'À l’heure')}<span class="rr-data rr-data--confirmed">GTFS-RT</span></div>
+    ${t.sits.length ? `<div class="list" style="margin:12px 0">${t.sits.map(sitItem).join('')}</div>` : ''}
+    <ol class="timeline">${items}</ol>
+    <p class="faint" style="font-size:12px;margin-top:14px">Horaires affichés : horaires estimés en temps réel (retard inclus). Heure de Paris.</p>`);
+  wireSheet(fav);
+}
+function openRoute(a, b) {
+  const r = S.M.routeInfo(a, b); if (!r) return;
+  const fav = { type: 'route', a, b };
+  sheet(`${sheetHead(`${r.a.name} → ${r.b.name}`, 'Trajet', fav)}
+    <div class="tags">${pill(r.trips.length ? r.status : 'unknown')}</div>
+    <div class="list" style="margin-top:12px">${r.trips.map(x => {
+      const st = x.tr.canceled || x.from.skipped || x.to.skipped ? 'major' : x.to.delay >= 1800 ? 'major' : x.to.delay >= 300 ? 'delay' : 'ok';
+      return `<button class="item" data-status="${st}" data-train="${esc(x.tr.num)}"><span class="rr-time" style="color:var(--ink);font-size:14px">${fmtT((x.from.dep || x.from.arr) - x.from.delay)}</span>
+      <span class="item__t"><span class="rr-line">${esc(x.tr.kind)} ${esc(x.tr.num)}</span>arr. ${fmtT((x.to.arr || x.to.dep) - x.to.delay)}</span>
+      <span class="item__r"><span class="delay">${x.tr.canceled ? 'Supprimé' : delayTxt(x.to.delay)}</span></span><span class="item__m">vers ${esc(x.tr.dest)}</span></button>`;
+    }).join('') || '<div class="empty">Aucun train direct trouvé dans le flux pour les 6 prochaines heures.</div>'}</div>`);
+  wireSheet(fav);
+}
+function openSit(id) {
+  const s = S.M.sits.find(x => x.id === id); if (!s) return;
+  sheet(`${sheetHead(s.title, SIT_LABEL[s.status] + (s.region ? ' · ' + s.region : ''), null)}
+    <div class="tags">${pill(s.status, SIT_LABEL[s.status])}<span class="rr-data rr-data--confirmed">SIRI SX</span></div>
+    <p class="detail">${esc(s.detail)}</p>
+    <dl class="kv"><dt>Début</dt><dd>${fmtD(s.start)}</dd><dt>Fin prévue</dt><dd>${isFinite(s.end) ? fmtD(s.end) : '—'}</dd><dt>Publié</dt><dd>${fmtD(s.created)}</dd></dl>
+    ${s.trains.length ? `<h2 style="margin-top:8px">Trains concernés</h2><div class="list">${s.trains.slice(0, 30).map(trainItem).join('')}</div>` : s.trainNums.length ? `<div class="tags">${s.trainNums.slice(0, 40).map(n => `<span class="rr-line">${esc(n)}</span>`).join('')}</div>` : ''}
+    ${s.stations.length ? `<h2>Gares concernées</h2><div class="tags">${s.stations.slice(0, 40).map(x => `<button class="rr-line" data-station="${esc(x.uic)}">${esc(x.name)}</button>`).join('')}</div>` : ''}`);
+  wireSheet(null);
+}
+
+/* ---------- Ajout de favori ---------- */
+function openAdd() {
+  sheet(`${sheetHead('Ajouter un favori', 'Recherche', null)}
+    <div class="rr-seg" id="addseg" style="margin:12px 0"><span class="rr-thumb"></span><button aria-pressed="true" data-k="station">Gare</button><button aria-pressed="false" data-k="route">Trajet</button><button aria-pressed="false" data-k="train">Train</button></div>
+    <div id="addbody"></div>`);
+  wireSheet(null);
+  let kind = 'station', a = null;
+  const seg = $('#addseg'), th = $('.rr-thumb', seg);
+  const move = b => { th.style.left = b.offsetLeft + 'px'; th.style.width = b.offsetWidth + 'px'; };
+  const body = () => {
+    const ph = kind === 'train' ? 'Numéro de train (ex. 6194)' : kind === 'route' ? (a ? `Arrivée depuis ${a.name}` : 'Gare de départ') : 'Nom de la gare';
+    $('#addbody').innerHTML = `${a && kind === 'route' ? `<div class="tags">${pill('ok', 'Départ : ' + a.name, true)}</div>` : ''}<label class="field"><span class="faint">${icon('search')}</span><input id="addq" placeholder="${esc(ph)}" autocomplete="off" inputmode="${kind === 'train' ? 'numeric' : 'text'}"></label><div class="list" id="addres" style="margin-top:10px"></div>`;
+    const inp = $('#addq'), res = $('#addres');
+    inp.oninput = () => {
+      const q = inp.value.trim();
+      if (kind === 'train') {
+        const nums = q ? Array.from(S.M.byNum.keys()).filter(n => n.startsWith(q)).slice(0, 10) : [];
+        res.innerHTML = nums.map(n => { const t = S.M.byNum.get(n)[0]; return `<button class="item" data-pick="${esc(n)}"><span class="item__icon" data-status="${t.status}">${icon('train')}</span><span class="item__t"><span class="rr-line">${esc(t.kind)} ${esc(n)}</span></span><span class="item__m">${esc(t.origin)} → ${esc(t.dest)}</span></button>`; }).join('') || (q ? `<button class="item" data-pick="${esc(q)}"><span class="item__icon" data-status="unknown">${icon('train')}</span><span class="item__t">Suivre le train ${esc(q)}</span><span class="item__m">Absent du flux du jour, il sera suivi dès qu’il circule.</span></button>` : '');
+      } else {
+        res.innerHTML = S.M.searchStations(q, 8).map(s => `<button class="item" data-pick="${esc(s.uic)}"><span class="item__icon" data-status="unknown">${icon('pin')}</span><span class="item__t">${esc(s.name)}</span><span class="item__m">${S.M.hub(s.uic)} trains suivis aujourd’hui</span></button>`).join('');
+      }
+    };
+    res.onclick = e => {
+      const b = e.target.closest('[data-pick]'); if (!b) return; const v = b.dataset.pick;
+      if (kind === 'train') { addFav({ type: 'train', id: v }); }
+      else if (kind === 'station') { addFav({ type: 'station', id: v }); }
+      else if (!a) { a = S.M.stations.get(v); body(); $('#addq').focus(); }
+      else { addFav({ type: 'route', a: a.uic, b: v }); }
+    };
+    inp.focus();
+  };
+  const addFav = f => { if (!isFav(f)) { S.favs.push(f); saveFavs(); } closeSheet(); toast('Ajouté aux favoris', 'ok'); render(); };
+  seg.onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; a = null; $$('button', seg).forEach(x => x.setAttribute('aria-pressed', x === b)); move(b); body(); };
+  requestAnimationFrame(() => move($('[aria-pressed="true"]', seg))); body();
+}
+
+/* ---------- Carte ---------- */
+function vMap() {
+  return `${sourceBanner()}<h1>Carte du réseau</h1><p class="lead">Chaque point est une gare, chaque trait un train du flux. Les couleurs signalent retards et suppressions. Touchez une gare pour sa fiche.</p>
+  <div class="mapbox" id="mapbox"><canvas id="cv"></canvas>
+    <div class="legend">${pill('ok', 'À l’heure', true)}${pill('delay', 'Retard ≥ 5 min', true)}${pill('major', 'Grave / supprimé', true)}</div>
+    <div class="maptip" id="tip" hidden></div>
+    <div class="mapctl"><button id="zin" aria-label="Zoom avant">+</button><button id="zout" aria-label="Zoom arrière">−</button><button id="zfit" aria-label="Recentrer">${icon('pin', 18)}</button></div></div>`;
+}
+function mountMap() {
+  const M = S.M, cv = $('#cv'), box = $('#mapbox'), ctx = cv.getContext('2d');
+  const css = n => getComputedStyle(document.body).getPropertyValue(n).trim();
+  const proj = (lat, lon) => [(lon - 2.4) * Math.cos(46.5 * Math.PI / 180), -(lat - 46.6)];
+  const fr = []; for (const s of M.stations.values()) if (s.lat > 41 && s.lat < 51.5 && s.lon > -5.5 && s.lon < 10) fr.push(s);
+  const segs = [];
+  for (const t of M.trains) { let p = null; for (const s of t.stops) { const st = M.stations.get(s.uic); if (!st) continue; const q = proj(st.lat, st.lon); if (p) segs.push([p[0], p[1], q[0], q[1], t.canceled ? 2 : s.delay >= 1800 ? 2 : s.delay >= 300 ? 1 : 0]); p = q; } }
+  const info = new Map(); const sInfo = uic => { if (!info.has(uic)) info.set(uic, M.stationInfo(uic)); return info.get(uic); };
+  const active = fr.filter(s => M.hub(s.uic) > 0);
+  let W, H, k, cx = 0, cy = 0, dpr = Math.min(2, window.devicePixelRatio || 1);
+  const fit = () => { W = box.clientWidth; H = box.clientHeight; k = Math.min(W / 11, H / 9.6); cx = 0.2; cy = 0.2; };
+  const toScr = (x, y) => [W / 2 + (x - cx) * k, H / 2 + (y - cy) * k];
+  function draw() {
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+    const col = [css('--map-rail'), css('--status-delay'), css('--status-major')];
+    ctx.lineCap = 'round';
+    for (const lvl of [0, 1, 2]) {
+      ctx.strokeStyle = col[lvl]; ctx.lineWidth = lvl ? 2 : 1; ctx.globalAlpha = lvl ? .9 : .55; ctx.beginPath();
+      for (const s of segs) if (s[4] === lvl) { const a = toScr(s[0], s[1]), b = toScr(s[2], s[3]); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); }
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = css('--map-rail');
+    for (const s of fr) { const p = toScr(...proj(s.lat, s.lon)); if (p[0] < -5 || p[1] < -5 || p[0] > W + 5 || p[1] > H + 5) continue; ctx.fillRect(p[0] - .75, p[1] - .75, 1.5, 1.5); }
+    const sc = { ok: css('--status-ok'), delay: css('--status-delay'), major: css('--status-major'), works: css('--status-works'), unknown: css('--ink-muted') };
+    const ring = css('--surface');
+    for (const s of active) {
+      const p = toScr(...proj(s.lat, s.lon)); if (p[0] < -10 || p[1] < -10 || p[0] > W + 10 || p[1] > H + 10) continue;
+      const n = M.hub(s.uic), i = sInfo(s.uic); const r = Math.min(6, 1 + Math.sqrt(n) * .3) * Math.min(1.8, Math.max(.6, k / 60));
+      ctx.beginPath(); ctx.arc(p[0], p[1], r + 1.2, 0, 7); ctx.fillStyle = ring; ctx.fill();
+      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, 7); ctx.fillStyle = sc[i ? i.status : 'unknown']; ctx.fill();
+    }
+    if (k > 90) { ctx.font = '600 12px ' + css('--font-sans'); ctx.fillStyle = css('--ink'); for (const s of active) { if (M.hub(s.uic) < 6) continue; const p = toScr(...proj(s.lat, s.lon)); if (p[0] > 0 && p[1] > 0 && p[0] < W && p[1] < H) ctx.fillText(s.name, p[0] + 8, p[1] + 4); } }
+  }
+  const nearest = (mx, my) => { let best = null, bd = 22 * 22; for (const s of active) { const p = toScr(...proj(s.lat, s.lon)); const d = (p[0] - mx) ** 2 + (p[1] - my) ** 2; if (d < bd) { bd = d; best = s; } } return best; };
+  const tip = $('#tip');
+  const pts = new Map(); let moved = false, pinch = 0;
+  cv.addEventListener('pointerdown', e => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]); moved = false; });
+  cv.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) { const s = nearest(e.offsetX, e.offsetY); tip.hidden = !s; if (s) { const i = sInfo(s.uic); tip.textContent = `${s.name} · ${LABEL[i.status]} · ${i.delayed} en retard`; } return; }
+    const prev = pts.get(e.pointerId); pts.set(e.pointerId, [e.offsetX, e.offsetY]);
+    if (pts.size === 2) { const [a, b] = Array.from(pts.values()); const d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoomAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, d / pinch); pinch = d; moved = true; return; }
+    const dx = e.offsetX - prev[0], dy = e.offsetY - prev[1]; if (Math.abs(dx) + Math.abs(dy) > 1) moved = true;
+    cx -= dx / k; cy -= dy / k; draw();
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; if (!moved && e.type === 'pointerup') { const s = nearest(e.offsetX, e.offsetY); if (s) openStation(s.uic); } };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  const zoomAt = (mx, my, f) => { const nk = Math.max(20, Math.min(900, k * f)); const wx = cx + (mx - W / 2) / k, wy = cy + (my - H / 2) / k; k = nk; cx = wx - (mx - W / 2) / k; cy = wy - (my - H / 2) / k; draw(); };
+  cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.offsetX, e.offsetY, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+  $('#zin').onclick = () => zoomAt(W / 2, H / 2, 1.5); $('#zout').onclick = () => zoomAt(W / 2, H / 2, 1 / 1.5); $('#zfit').onclick = () => { fit(); draw(); };
+  fit(); draw();
+  const ro = new ResizeObserver(() => { const ok = k; const oW = W; W = box.clientWidth; H = box.clientHeight; if (!oW) fit(); draw(); }); ro.observe(box);
+}
+
+/* ---------- Autour de moi ---------- */
+function vAround() {
+  return `${sourceBanner()}<h1>Autour de moi</h1><p class="lead">Les gares proches et leur état. La position n’est utilisée que sur cet appareil.</p>
+  <div class="toolbar"><button class="rr-btn rr-btn--primary" id="loc">${icon('pin')} Me localiser</button><span class="faint" style="font-size:13px">ou choisir une gare :</span>
+  <label class="field" style="max-width:320px"><input id="hq" placeholder="Ville ou gare" autocomplete="off"></label></div>
+  <div class="list" id="hres"></div><div id="near"></div>`;
+}
+function mountAround() {
+  const show = (lat, lon, label) => {
+    S.here = { lat, lon, label };
+    const R = 6371, d2r = Math.PI / 180;
+    const dist = s => 2 * R * Math.asin(Math.sqrt(Math.sin((s.lat - lat) * d2r / 2) ** 2 + Math.cos(lat * d2r) * Math.cos(s.lat * d2r) * Math.sin((s.lon - lon) * d2r / 2) ** 2));
+    const seen = new Set();
+    const near = Array.from(S.M.stations.values()).filter(s => S.M.hub(s.uic) > 0).map(s => [dist(s), s]).filter(x => x[0] < 40).sort((a, b) => a[0] - b[0]).filter(x => !seen.has(x[1].name) && seen.add(x[1].name)).slice(0, 15);
+    const rows = near.map(([d, s]) => { const i = S.M.stationInfo(s.uic); return `<button class="item" data-status="${i.status}" data-station="${esc(s.uic)}"><span class="item__icon">${icon(i.status)}</span><span class="item__t">${esc(s.name)}</span><span class="item__r">${pill(i.status, null, true)}</span><span class="item__m">${d < 1 ? Math.round(d * 1000) + ' m' : d.toFixed(1).replace('.', ',') + ' km'} · ${i.delayed} en retard sur ${i.calls.length}</span></button>`; }).join('');
+    $('#near').innerHTML = `<h2>Près de ${esc(label)}</h2><div class="list">${rows || '<div class="empty">Aucune gare avec des trains suivis dans un rayon de 40 km.</div>'}</div>`;
+    bindItems($('#near'));
+  };
+  $('#loc').onclick = () => {
+    if (!navigator.geolocation) return toast('Localisation indisponible ici', 'unknown');
+    navigator.geolocation.getCurrentPosition(p => show(p.coords.latitude, p.coords.longitude, 'votre position'),
+      () => toast('Localisation refusée ou indisponible dans cette fenêtre. Choisissez une gare.', 'unknown'), { timeout: 10000, maximumAge: 300000 });
+  };
+  $('#hq').oninput = e => { $('#hres').innerHTML = S.M.searchStations(e.target.value, 5).map(s => `<button class="item" data-pick="${esc(s.uic)}"><span class="item__icon" data-status="unknown">${icon('pin')}</span><span class="item__t">${esc(s.name)}</span></button>`).join(''); };
+  $('#hres').onclick = e => { const b = e.target.closest('[data-pick]'); if (!b) return; const s = S.M.stations.get(b.dataset.pick); $('#hres').innerHTML = ''; $('#hq').value = s.name; show(s.lat, s.lon, s.name); };
+  if (S.here) show(S.here.lat, S.here.lon, S.here.label);
+}
+
+/* ---------- Plus, Historique, Réglages ---------- */
+function vMore() {
+  return `<h1>Plus</h1><div class="list" style="max-width:560px">
+    <a class="item" href="#historique" style="text-decoration:none;color:inherit"><span class="item__icon" data-status="unknown">${icon('delay')}</span><span class="item__t">Historique des perturbations</span><span class="item__r">${icon('chevron')}</span></a>
+    <a class="item" href="#reglages" style="text-decoration:none;color:inherit"><span class="item__icon" data-status="unknown">${icon('bell')}</span><span class="item__t">Notifications et réglages</span><span class="item__r">${icon('chevron')}</span></a>
+    <a class="item" href="#widget" style="text-decoration:none;color:inherit"><span class="item__icon" data-status="unknown">${icon('expand')}</span><span class="item__t">Mode widget</span><span class="item__m">Le widget compact seul, pour un coin d’écran</span><span class="item__r">${icon('chevron')}</span></a></div>`;
+}
+function record(prev) {
+  const M = S.M, h = store.get('hist', []);
+  const point = { t: M.at, src: M.source, delayed: M.stats.delayed, canceled: M.stats.canceled, sits: M.active.length };
+  if (!h.length || h[h.length - 1].t !== point.t) { h.push(point); store.set('hist', h.slice(-288)); }
+  const seen = store.get('seen', {});
+  for (const s of M.active) { if (s.status === 'unknown') continue; const e = seen[s.id] || { first: M.at, title: s.title, status: s.status, where: where(s) }; e.last = M.at; seen[s.id] = e; }
+  const keys = Object.keys(seen).sort((a, b) => seen[b].last - seen[a].last).slice(0, 400); const out = {}; keys.forEach(k => out[k] = seen[k]); store.set('seen', out);
+}
+function vHistory() {
+  const h = store.get('hist', []), seen = store.get('seen', {});
+  const max = Math.max(1, ...h.map(p => p.delayed));
+  const list = Object.entries(seen).sort((a, b) => b[1].last - a[1].last).slice(0, 80);
+  return `<h1>Historique</h1><p class="lead">Ce que RailRadar a vu à chaque actualisation, conservé sur cet appareil (${h.length} relevé${h.length > 1 ? 's' : ''}).</p>
+  <div class="panel"><div class="rr-overline">Trains en retard de 5 min ou plus, par relevé</div>
+  <div class="bars" role="img" aria-label="Évolution du nombre de trains en retard">${h.slice(-96).map(p => `<span style="height:${Math.max(3, p.delayed / max * 100)}%" title="${esc(fmtD(p.t))} : ${p.delayed}"></span>`).join('')}</div>
+  <div style="display:flex;justify-content:space-between" class="rr-time"><span>${h.length ? esc(fmtD(h[Math.max(0, h.length - 96)].t)) : ''}</span><span>${h.length ? esc(fmtD(h[h.length - 1].t)) : ''}</span></div>
+  ${h.length < 3 ? '<p class="faint" style="font-size:13px">L’historique se remplit à chaque actualisation en direct. Avec l’instantané figé, il ne contient qu’un relevé.</p>' : ''}</div>
+  <h2>Perturbations observées</h2><div class="list">${list.map(([id, e]) => `<div class="item" data-status="${e.status}" style="cursor:default"><span class="item__icon">${icon(e.status)}</span><span class="item__t">${esc(e.title.slice(0, 90))}</span><span class="item__r"><span class="rr-time">${esc(fmtD(e.first))}</span></span><span class="item__m">${esc(e.where)}${e.last !== e.first ? ' · vu jusqu’à ' + esc(fmtD(e.last)) : ''}</span></div>`).join('') || '<div class="empty">Rien encore.</div>'}</div>
+  <p style="margin-top:16px"><button class="rr-btn rr-btn--quiet" id="clearh">Effacer l’historique</button></p>`;
+}
+function vSettings() {
+  const c = S.cfg, perm = 'Notification' in window ? Notification.permission : 'indisponible';
+  const sw = (k, on) => `<button class="switch" role="switch" aria-checked="${on}" data-sw="${k}" aria-label="${k}"></button>`;
+  const seg = (k, opts, v) => `<div class="rr-seg" data-seg="${k}"><span class="rr-thumb"></span>${opts.map(([val, l]) => `<button aria-pressed="${String(v) === String(val)}" data-v="${val}">${l}</button>`).join('')}</div>`;
+  return `<h1>Réglages</h1><div class="panel" style="max-width:640px">
+    <div class="setrow"><div>Thème<small>Auto suit le réglage de l’appareil.</small></div>${seg('theme', [['auto', 'Auto'], ['dark', 'Nuit'], ['light', 'Jour']], c.theme)}</div>
+    <div class="setrow"><div>Actualisation automatique<small>En direct seulement.</small></div>${seg('refresh', [[0, 'Off'], [60, '1 min'], [120, '2 min'], [300, '5 min']], c.refresh)}</div>
+    <div class="setrow"><div>Alertes sur mes favoris<small>Bandeau dans l’app à chaque nouvelle perturbation${perm === 'granted' ? ', plus notification système' : ''}.</small></div>${sw('notify', c.notify)}</div>
+    <div class="setrow"><div>Seuil de retard<small>Alerter à partir de ce retard.</small></div>${seg('threshold', [[5, '5 min'], [10, '10'], [15, '15'], [30, '30']], c.threshold)}</div>
+    <div class="setrow"><div>Inclure les travaux</div>${sw('notifyWorks', c.notifyWorks)}</div>
+    <div class="setrow"><div>Notifications système<small>${perm === 'granted' ? 'Autorisées.' : perm === 'denied' ? 'Refusées dans le navigateur.' : perm === 'indisponible' ? 'Indisponibles ici. Sur iPhone : app ajoutée à l’écran d’accueil, iOS 16.4 ou plus.' : 'Pas encore autorisées.'}</small></div>${perm === 'default' ? '<button class="rr-btn" id="perm">Autoriser</button>' : ''}</div>
+  </div>
+  <h2>Sources de données</h2><div class="panel" style="max-width:640px;font-size:14px">
+    <p style="margin-top:0">Mode actuel : <b>${S.M.source === 'live' ? 'direct' : 'instantané figé'}</b>${S.lastError && S.M.source !== 'live' ? ` <span class="faint">(flux direct inaccessible ici : ${esc(S.lastError)})</span>` : ''}.</p>
+    <dl class="kv"><dt>Retards, suppressions</dt><dd>GTFS-RT Trip Updates · ${fmtD(S.M.tuAt)}</dd><dt>Messages</dt><dd>SIRI Lite Situation Exchange · ${fmtD(S.M.sxAt)}</dd><dt>Gares</dt><dd>Gares de voyageurs, open data SNCF</dd><dt>Diffusion</dt><dd>transport.data.gouv.fr</dd></dl>
+    <p class="faint" style="margin-bottom:0">Le flux temps réel couvre les TER, TGV INOUI, OUIGO, Intercités et cars TER qui ont une information du jour. Les RER et Transilien n’y sont pas. RailRadar est indépendant et n’est pas un service SNCF.</p></div>
+  <p style="margin-top:16px"><button class="rr-btn rr-btn--quiet" id="resetfav">Rétablir les favoris d’exemple</button></p>`;
+}
+function mountSettings() {
+  $$('[data-seg]').forEach(seg => {
+    const th = $('.rr-thumb', seg), move = b => { th.style.left = b.offsetLeft + 'px'; th.style.width = b.offsetWidth + 'px'; };
+    requestAnimationFrame(() => move($('[aria-pressed="true"]', seg)));
+    seg.onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; $$('[data-v]', seg).forEach(x => x.setAttribute('aria-pressed', x === b)); move(b);
+      const k = seg.dataset.seg, v = b.dataset.v; S.cfg[k] = k === 'theme' ? v : +v; store.set('cfg', S.cfg); if (k === 'theme') applyTheme(); if (k === 'refresh') schedule(); };
+  });
+  $$('[data-sw]').forEach(b => b.onclick = () => { const k = b.dataset.sw; S.cfg[k] = !S.cfg[k]; b.setAttribute('aria-checked', S.cfg[k]); store.set('cfg', S.cfg); });
+  const p = $('#perm'); p && (p.onclick = async () => { try { await Notification.requestPermission(); } catch (e) {} render(); });
+  $('#resetfav').onclick = () => { S.favs = DEFAULT_FAVS.slice(); saveFavs(); toast('Favoris rétablis', 'ok'); };
+}
+document.addEventListener('click', e => { if (e.target.id === 'clearh') { store.set('hist', []); store.set('seen', {}); render(); } });
+
+/* ---------- Alertes ---------- */
+function notifyCheck() {
+  if (!S.cfg.notify || !S.M) return;
+  const fresh = [];
+  for (const r of favRows()) {
+    if (r.status === 'ok' || r.status === 'unknown' || (r.status === 'works' && !S.cfg.notifyWorks)) continue;
+    if (r.f.type === 'train') { const t = S.M.byNum.get(r.f.id)?.[0]; if (t && !t.canceled && t.delayNow < S.cfg.threshold * 60) continue; }
+    const key = favKey(r.f) + ':' + r.status;
+    if (S.notified[key] && Date.now() - S.notified[key] < 3 * 3600e3) continue;
+    S.notified[key] = Date.now(); fresh.push(r);
+  }
+  store.set('notified', S.notified);
+  if (!fresh.length) return;
+  const r = fresh[0];
+  toast(`${r.name} : ${r.note}`, r.status);
+  try { if (S.M.source === 'live' && 'Notification' in window && Notification.permission === 'granted') new Notification('RailRadar · ' + r.name, { body: r.note, tag: favKey(r.f) }); } catch (e) {}
+}
+let toastT;
+function toast(msg, st) {
+  const t = $('#toast'); t.innerHTML = `<span style="color:var(--c)" data-status="${st || 'ok'}">${icon(st || 'ok')}</span><span>${esc(msg)}</span>`;
+  t.querySelector('[data-status]').style.color = `var(--status-${st || 'ok'})`;
+  t.dataset.open = 'true'; clearTimeout(toastT); toastT = setTimeout(() => t.dataset.open = 'false', 3600);
+}
+
+/* ---------- Mode widget ---------- */
+let wExpanded = false;
+function vWidget() {
+  const rows = favRows(), g = rows.length ? worst(rows.map(r => r.status === 'unknown' ? 'ok' : r.status)) : 'ok';
+  const hit = rows.filter(r => r.status !== 'ok' && r.status !== 'unknown').sort((a, b) => STATUS_RANK[b.status] - STATUS_RANK[a.status]);
+  const head = { ok: 'Trafic normal sur vos favoris', delay: 'Trafic perturbé sur vos favoris', major: 'Perturbation importante', works: 'Travaux sur vos favoris' }[g];
+  const top = hit[0];
+  return `<div class="rr-widget rr-root" data-expanded="${wExpanded}">
+    <div class="rr-widget__head">${mark(20)}<span class="rr-widget__brand">RailRadar</span><span class="rr-data ${S.M.source === 'live' ? 'rr-data--confirmed' : 'rr-data--estimated'}">${S.M.source === 'live' ? 'Direct' : 'Figé'}</span>
+      <div class="rr-widget__tools"><button class="rr-iconbtn" data-w="refresh" aria-label="Actualiser">${icon('refresh')}</button><button class="rr-iconbtn" data-w="expand" aria-label="${wExpanded ? 'Réduire' : 'Agrandir'}">${icon(wExpanded ? 'collapse' : 'expand')}</button><a class="rr-iconbtn" href="#accueil" aria-label="Ouvrir l’app">${icon('chevron')}</a></div></div>
+    <div class="rr-widget__state"><div>${pill(g)}<p class="rr-widget__headline">${head}</p></div><div class="rr-metric">${hit.length}<small>touché${hit.length > 1 ? 's' : ''}</small></div></div>
+    ${top ? `<button class="rr-alert" data-status="${top.status}" data-fav="${S.favs.indexOf(top.f)}" style="border:0;width:calc(100% - 16px);text-align:left"><span class="rr-alert__icon">${icon(top.status)}</span><span><span class="rr-alert__title">${esc(top.name)}</span><br><span class="rr-alert__meta">${esc(top.note)}</span></span></button>` : `<div class="rr-alert" data-status="ok" style="cursor:default"><span class="rr-alert__icon">${icon('ok')}</span><span class="rr-alert__meta">Rien à signaler sur vos ${rows.length} favoris.</span></div>`}
+    <div class="rr-more"><div><div class="rr-more__inner"><div class="rr-panel" style="min-height:0">${rows.map(r => `<button class="rr-fav" data-fav="${S.favs.indexOf(r.f)}" style="border:0;background:transparent;text-align:left;cursor:pointer;width:100%"><span class="rr-pill rr-pill--dot" data-status="${r.status}"></span><span class="rr-fav__name">${esc(r.name)}</span><span class="rr-fav__note">${esc(r.note)}</span></button>`).join('')}</div></div></div></div>
+    <div class="rr-widget__foot"><span class="rr-fresh"><span class="rr-live"${S.M.source === 'live' ? '' : ' data-stale="true"'}></span><span class="rr-time">Màj ${fmtT(S.M.at / 1000)}</span></span><span class="rr-dots">${rows.map(r => `<span data-status="${r.status}" title="${esc(r.name)}"></span>`).join('')}</span></div></div>`;
+}
+function mountWidget() {
+  const w = $('.rr-widget'); bindItems(w);
+  w.addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return; if (b.dataset.w === 'refresh') load(true); else { wExpanded = !wExpanded; w.dataset.expanded = wExpanded; b.innerHTML = icon(wExpanded ? 'collapse' : 'expand'); } });
+}
+
+/* ---------- Démarrage ---------- */
+let timer;
+function schedule() { clearInterval(timer); if (S.cfg.refresh > 0) timer = setInterval(() => { if (!S.liveBlocked && document.visibilityState === 'visible') load(false); }, S.cfg.refresh * 1000); }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.M && S.M.source === 'live' && Date.now() - S.M.at > 120000) load(false); });
+async function boot() {
+  applyTheme();
+  $('#nav').innerHTML = [['accueil', 'Accueil'], ['perturbations', 'Perturbations'], ['carte', 'Carte'], ['autour', 'Autour de moi'], ['plus', 'Plus']].map(([r, l]) => `<a href="#${r}" data-r="${r}">${navIcon(r)}<span>${l}</span></a>`).join('');
+  $('#brand').innerHTML = mark(26) + '<span>RailRadar</span>';
+  $('#refresh').innerHTML = icon('refresh', 18); $('#refresh').onclick = () => load(true);
+  $('#scrim').onclick = closeSheet;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+  window.addEventListener('hashchange', () => { closeSheet(); render(); window.scrollTo(0, 0); });
+  render();
+  try { S.stations = await (await fetch('stations.json')).json(); } catch (e) { $('#main').innerHTML = '<div class="empty">Impossible de charger la liste des gares.</div>'; return; }
+  await load(false); schedule();
+}
+boot();
+}
+
+</script>
+</body>
+</html>

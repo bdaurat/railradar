@@ -1,0 +1,8 @@
+<!-- @dsCard group="Widgets" height=620 subtitle="Format étendu : favoris, événements, mini-carte." -->
+<div class="rr-duo">
+  <div class="rr-themed" data-theme="dark"><p class="rr-caption">Nuit</p><div data-w></div></div>
+  <div class="rr-themed" data-theme="light"><p class="rr-caption">Jour</p><div data-w></div></div>
+</div>
+<script>
+  document.querySelectorAll('[data-w]').forEach(function (el) { RailRadar.widget(el, { scenario: 0, expanded: true }); });
+</script>

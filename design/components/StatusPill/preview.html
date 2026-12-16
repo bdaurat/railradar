@@ -1,0 +1,15 @@
+<!-- @dsCard group="Statuts" height=200 subtitle="Cinq statuts : couleur + icône + mot. Cliquez pour voir la transition." -->
+<div class="rr-root rr-stack">
+  <div class="rr-row" id="all"></div>
+  <div class="rr-row" id="small"></div>
+  <div class="rr-row"><button class="rr-btn rr-btn--quiet" id="cycle">Changer le statut</button><span class="rr-pill" id="live"></span></div>
+</div>
+<script>
+  var R = RailRadar, order = ['ok', 'delay', 'major', 'works', 'unknown'];
+  var pill = function (s, cls) { return '<span class="rr-pill ' + (cls || '') + '" data-status="' + s + '">' + R.icon(s, cls ? 12 : 14) + R.statusLabel[s] + '</span>'; };
+  document.getElementById('all').innerHTML = order.map(function (s) { return pill(s); }).join('');
+  document.getElementById('small').innerHTML = order.map(function (s) { return pill(s, 'rr-pill--sm'); }).join('') + order.map(function (s) { return '<span class="rr-pill rr-pill--dot" data-status="' + s + '" title="' + R.statusLabel[s] + '"></span>'; }).join('');
+  var i = 0, live = document.getElementById('live');
+  var set = function () { var s = order[i]; live.setAttribute('data-status', s); live.innerHTML = '<span class="rr-swap">' + R.icon(s, 14) + R.statusLabel[s] + '</span>'; };
+  set(); document.getElementById('cycle').onclick = function () { i = (i + 1) % order.length; set(); };
+</script>

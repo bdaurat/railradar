@@ -1,0 +1,20 @@
+<!-- @dsCard group="Contenu" height=330 subtitle="Liste d'événements dépliables (exemples fictifs)." -->
+<div class="rr-root rr-stack" id="list" style="max-width:520px"></div>
+<script>
+  var R = RailRadar;
+  document.getElementById('list').innerHTML = R.demo.events.map(function (e, k) {
+    return '<div class="rr-card" data-status="' + e.status + '" role="button" tabindex="0" aria-expanded="' + (k === 0) + '">' +
+      '<span class="rr-card__icon">' + R.icon(e.status) + '</span>' +
+      '<span class="rr-card__title">' + R.tag(e.line) + ' ' + e.title + '</span>' +
+      '<span class="rr-card__chev">' + R.icon('chevron') + '</span>' +
+      '<span class="rr-card__meta" style="grid-column:2/span 2">' + e.where + ' · depuis ' + e.since + '</span>' +
+      '<div class="rr-card__more"><div><div style="padding-top:10px;display:flex;flex-direction:column;gap:8px">' +
+      '<span class="rr-card__meta">' + e.cause + '. ' + e.eta + '.</span>' +
+      '<span class="rr-row"><span class="rr-pill rr-pill--sm" data-status="' + e.status + '">' + R.icon(e.status, 12) + R.statusLabel[e.status] + '</span><span class="rr-data rr-data--fictive">Données fictives</span><span class="rr-time">Màj ' + R.hhmm() + '</span></span>' +
+      '</div></div></div></div>';
+  }).join('');
+  document.querySelectorAll('.rr-card').forEach(function (c) {
+    var t = function () { c.setAttribute('aria-expanded', c.getAttribute('aria-expanded') !== 'true'); };
+    c.addEventListener('click', t); c.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t(); } });
+  });
+</script>

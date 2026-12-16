@@ -1,0 +1,17 @@
+<!-- @dsCard group="Actions" height=150 subtitle="Chips de filtre et sélecteur segmenté à curseur glissant." -->
+<div class="rr-root rr-stack">
+  <div class="rr-row" id="chips">
+    <button class="rr-chip" aria-pressed="true">Tout <span class="rr-count">7</span></button>
+    <button class="rr-chip" aria-pressed="false">Incidents <span class="rr-count">3</span></button>
+    <button class="rr-chip" aria-pressed="false">Retards <span class="rr-count">2</span></button>
+    <button class="rr-chip" aria-pressed="false">Travaux <span class="rr-count">2</span></button>
+  </div>
+  <div><div class="rr-seg" id="seg"><span class="rr-thumb"></span><button aria-pressed="true">Gares</button><button aria-pressed="false">Lignes</button><button aria-pressed="false">Trains</button></div></div>
+</div>
+<script>
+  document.querySelectorAll('#chips .rr-chip').forEach(function (c) { c.onclick = function () { c.setAttribute('aria-pressed', c.getAttribute('aria-pressed') !== 'true'); }; });
+  var seg = document.getElementById('seg'), th = seg.querySelector('.rr-thumb');
+  var move = function (b) { th.style.left = b.offsetLeft + 'px'; th.style.width = b.offsetWidth + 'px'; };
+  seg.querySelectorAll('button').forEach(function (b) { b.onclick = function () { seg.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); move(b); }; });
+  requestAnimationFrame(function () { move(seg.querySelector('[aria-pressed="true"]')); });
+</script>
