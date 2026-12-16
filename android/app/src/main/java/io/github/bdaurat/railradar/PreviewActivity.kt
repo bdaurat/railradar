@@ -25,7 +25,7 @@ class PreviewActivity : Activity() {
             val msg = try { Store.saveResult(this, UpdateWorker.fetch(this)); Store.setOffline(this, false); "OK" } catch (e: Exception) { "Erreur : $e" }
             runOnUiThread {
                 status.text = "Aperçu du widget · $msg"
-                for ((size, w, h) in listOf(Triple(0, 170, 170), Triple(1, 360, 175), Triple(2, 360, 390))) {
+                for ((size, w, h) in listOf(Triple(0, 170, 170), Triple(1, 360, 160), Triple(2, 360, 390))) {
                     val box = FrameLayout(this)
                     box.addView(RailRadarWidget.preview(this, size).apply(this, box))
                     col.addView(box, LinearLayout.LayoutParams(dp(w), dp(h)).apply { topMargin = dp(12) })

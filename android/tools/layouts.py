@@ -20,16 +20,16 @@ def header(sz, small):
         </LinearLayout>'''
     return t
 
-def band(big, sub, pad, sublines):
+def band(big, sub, pad, sublines, top=None):
     return f'''
-        <LinearLayout android:id="@+id/band" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="{6 if pad==10 else 8}dp" android:orientation="vertical" android:background="@drawable/band_unknown" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="{pad}dp" android:paddingBottom="{pad}dp">
+        <LinearLayout android:id="@+id/band" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="{top if top is not None else (6 if pad==10 else 8)}dp" android:orientation="vertical" android:background="@drawable/band_unknown" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="{pad}dp" android:paddingBottom="{pad}dp">
             <TextView android:id="@+id/big" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" android:textColor="@color/on_status" android:textSize="{big}sp" {COND} android:lineSpacingMultiplier="0.92" />
             <TextView android:id="@+id/sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:maxLines="{sublines}" android:ellipsize="end" android:textColor="@color/on_status_soft" android:textSize="{sub}sp" android:fontFamily="sans-serif-medium" />
         </LinearLayout>'''
 
-def row(i):
+def row(i, pad=5):
     return f'''
-        <LinearLayout android:id="@+id/r{i}" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="5dp" android:paddingBottom="5dp">
+        <LinearLayout android:id="@+id/r{i}" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical" android:paddingTop="{pad}dp" android:paddingBottom="{pad}dp">
             <ImageView android:id="@+id/r{i}_bar" android:layout_width="3dp" android:layout_height="26dp" android:src="@drawable/bar" android:scaleType="fitXY" android:visibility="invisible" />
             <TextView android:id="@+id/r{i}_t" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:textColor="@color/ink" android:textSize="24sp" {COND} />
             <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:orientation="vertical">
@@ -65,8 +65,8 @@ spacer = '''
 
 small = header(14, True) + band(22, 11, 10, 3) + spacer + f'''
         <TextView android:id="@+id/footer" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="4dp" android:maxLines="1" android:textColor="@color/faint" android:textSize="10sp" {MONO} />'''
-medium = header(17, False) + band(25, 12, 12, 2) + '''
-        <FrameLayout android:layout_width="match_parent" android:layout_height="6dp" />''' + row(1) + spacer
+# Moyen (4×2) : tout doit tenir dans ~160 dp de haut, la hauteur la plus courante des lanceurs.
+medium = header(16, False) + band(23, 12, 9, 1, top=6) + row(1, pad=2) + spacer
 large = header(17, False) + band(30, 12, 12, 2) + '''
         <FrameLayout android:layout_width="match_parent" android:layout_height="6dp" />''' + row(1) + sep(1) + row(2) + sep(2) + row(3) + sep(3) + row(4) + f'''
         <TextView android:id="@+id/others_title" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:layout_marginBottom="3dp" android:text="AUTRES FAVORIS" android:textColor="@color/muted" android:textSize="10sp" {MONO} android:textStyle="bold" />''' + other(1) + other(2) + other(3) + spacer + f'''
@@ -84,6 +84,6 @@ loading = f'''<?xml version="1.0" encoding="utf-8"?>
 </FrameLayout>
 '''
 
-for name, body, pad in [('widget_small', small, 12), ('widget_medium', medium, 14), ('widget_large', large, 14)]:
+for name, body, pad in [('widget_small', small, 12), ('widget_medium', medium, 12), ('widget_large', large, 14)]:
     open(f'{out}/{name}.xml', 'w').write(wrap(body, pad))
 open(f'{out}/widget_loading.xml', 'w').write(loading)

@@ -55,7 +55,7 @@ class RailRadarWidget : AppWidgetProvider() {
             val w = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
             val h = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 120)
             return when {
-                w < 200 -> Family.SMALL
+                w < 200 || h < 140 -> Family.SMALL
                 h < 260 -> Family.MEDIUM
                 else -> Family.LARGE
             }
