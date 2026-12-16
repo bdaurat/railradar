@@ -68,6 +68,6 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
             WorkManager.getInstance(c).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, req)
         }
 
-        fun cancel(c: Context) = WorkManager.getInstance(c).cancelUniqueWork(PERIODIC)
+        fun cancel(c: Context) { WorkManager.getInstance(c).cancelUniqueWork(PERIODIC) }
     }
 }

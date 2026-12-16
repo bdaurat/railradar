@@ -31,9 +31,9 @@ class RailRadarWidget : AppWidgetProvider() {
 
     override fun onAppWidgetOptionsChanged(c: Context, mgr: AppWidgetManager, id: Int, options: Bundle) = draw(c, mgr, id)
 
-    override fun onEnabled(c: Context) = UpdateWorker.schedule(c)
+    override fun onEnabled(c: Context) { UpdateWorker.schedule(c) }
 
-    override fun onDisabled(c: Context) = UpdateWorker.cancel(c)
+    override fun onDisabled(c: Context) { UpdateWorker.cancel(c) }
 
     override fun onReceive(c: Context, intent: Intent) {
         super.onReceive(c, intent)
