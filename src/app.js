@@ -94,15 +94,52 @@ function roadNear(uic, km = 15) {
   const hot = events.filter(e => ROAD_RANK[e.k] >= 4).length + jams.size;
   return { name: st.name, events, jams: Array.from(jams.values()).sort((a, b) => b.c - a.c || a.d - b.d), hot, at: S.road.updated };
 }
+/* ---------- Option : clé TomTom personnelle (rues comprises) ----------
+   La clé reste sur l'appareil. Appel seulement à l'ouverture d'un trajet, au plus toutes les 10 min par gare,
+   avec un compteur pour rester sous le quota gratuit (2 500 demandes par mois). */
+const TT_CAT = { 1: 'Accident', 2: 'Brouillard', 3: 'Danger', 4: 'Pluie', 5: 'Verglas', 6: 'Bouchon', 7: 'Voie fermée', 8: 'Route fermée', 9: 'Travaux', 10: 'Vent', 11: 'Inondation', 14: 'Véhicule en panne' };
+S.tt = {};
+async function loadTomTom(uic) {
+  const key = (S.cfg.ttkey || '').trim(), st = S.M && S.M.stations.get(uic);
+  if (!key || !st || !st.lat) return;
+  const c = S.tt[uic]; if (c && Date.now() - c.at < 10 * 60000) return;
+  const month = todayKey().slice(0, 7), q = store.get('ttq', { m: month, n: 0 }); if (q.m !== month) { q.m = month; q.n = 0; }
+  if (q.n >= 2300) { S.tt[uic] = { at: Date.now(), err: 'Quota TomTom du mois presque atteint : retour aux seules données de l’État.' }; return; }
+  const bbox = [st.lon - 0.11, st.lat - 0.08, st.lon + 0.11, st.lat + 0.08].map(v => v.toFixed(4)).join(',');
+  const fields = '{incidents{type,geometry{type,coordinates},properties{iconCategory,magnitudeOfDelay,events{description},from,to,delay,roadNumbers}}}';
+  S.tt[uic] = { at: Date.now(), busy: 1 };
+  try {
+    const r = await fetch(`https://api.tomtom.com/traffic/services/5/incidentDetails?key=${encodeURIComponent(key)}&bbox=${bbox}&fields=${encodeURIComponent(fields)}&language=fr-FR&timeValidityFilter=present`);
+    q.n++; store.set('ttq', q);
+    if (r.status === 403 || r.status === 401) { S.tt[uic] = { at: Date.now(), err: 'Clé TomTom refusée : vérifiez-la dans Réglages.' }; }
+    else if (!r.ok) S.tt[uic] = { at: Date.now(), err: 'TomTom indisponible pour le moment.' };
+    else {
+      const d = await r.json();
+      const list = (d.incidents || []).map(i => {
+        const p = i.properties || {}, g = i.geometry || {}, co = g.type === 'Point' ? g.coordinates : (g.coordinates || [])[Math.floor((g.coordinates || []).length / 2)] || [st.lon, st.lat];
+        return { k: TT_CAT[p.iconCategory] || 'Incident', mag: p.magnitudeOfDelay || 0, r: (p.roadNumbers || [])[0] || '', from: p.from || '', to: p.to || '', delay: p.delay || 0,
+          txt: ((p.events || [])[0] || {}).description || '', d: kmBetween(st.lat, st.lon, co[1], co[0]) };
+      }).filter(x => x.k !== 'Pluie' && x.k !== 'Vent' && (x.mag >= 2 || ['Accident', 'Route fermée', 'Inondation'].includes(x.k))).sort((a, b) => b.mag - a.mag || b.delay - a.delay).slice(0, 6);
+      S.tt[uic] = { at: Date.now(), list, n: q.n };
+    }
+  } catch (e) { S.tt[uic] = { at: Date.now(), err: 'TomTom injoignable.' }; }
+  if (route() === 'trajet') render();
+}
+function ttRows(uic) {
+  const c = S.tt[uic]; if (!c || c.busy) return '';
+  if (c.err) return `<p class="hint">${esc(c.err)}</p>`;
+  return c.list.map(x => `<div class="msg" data-status="${x.mag >= 3 || x.k.includes('fermée') ? 'major' : 'delay'}"><span class="msg__i">${icon(x.mag >= 3 ? 'major' : 'delay')}</span><span><span class="tag">${esc(x.k)}</span>${esc(x.r || x.from || 'Route')} · à ${Math.max(1, Math.round(x.d))} km${x.delay >= 60 ? ` · +${mins(x.delay)} min` : ''}<small class="msg__r">${esc([x.txt, x.from && x.to ? `${x.from} → ${x.to}` : ''].filter(Boolean).join(' · '))} · TomTom</small></span></div>`).join('');
+}
 function roadBlock(uic) {
-  const R = roadNear(uic); if (!R) return '';
-  const rows = [
+  const R = roadNear(uic) || (S.cfg.ttkey && S.M.stations.get(uic) ? { name: stName(uic), events: [], jams: [], hot: 0, at: Date.now() / 1000 } : null); if (!R) return '';
+  const tt = ttRows(uic);
+  const rows = tt + [
     ...R.jams.map(j => `<div class="msg" data-status="${j.c ? 'major' : 'delay'}"><span class="msg__i">${icon(j.c ? 'major' : 'delay')}</span><span><span class="tag">${j.c ? 'Saturé' : 'Dense'}</span>${esc(j.r)} · à ${Math.round(j.d)} km<small class="msg__r">Mesuré par les capteurs de l’État (${j.c ? j.c + ' point' + (j.c > 1 ? 's' : '') + ' saturé' + (j.c > 1 ? 's' : '') : ''}${j.c && j.h ? ', ' : ''}${j.h ? j.h + ' dense' + (j.h > 1 ? 's' : '') : ''})</small></span></div>`),
     ...R.events.slice(0, 5).map(e => `<div class="msg" data-status="${ROAD_RANK[e.k] >= 4 ? 'major' : 'works'}"><span class="msg__i">${icon(ROAD_RANK[e.k] >= 4 ? 'major' : 'works')}</span><span><span class="tag">${esc(e.k)}</span>${esc(e.r || 'Route')} · à ${Math.round(e.d)} km<small class="msg__r">${esc(e.c)}</small></span></div>`)
   ].join('');
   return `<section class="block"><div class="block__h"><h2>La route en sortant de la gare</h2><span class="rr-time">${fmtT(R.at)}</span></div>
     ${rows ? `<div class="msgs">${rows}</div>` : `<p class="muted" style="margin:12px 0 0">Rien de signalé sur les grands axes à moins de 15 km de ${esc(R.name)}.</p>`}
-    <p class="hint">Source : Bison Futé (État), relevé toutes les 10 min. Couvre les nationales et autoroutes non payantes, et l’état du trafic dans les grandes agglomérations. Ni autoroutes à péage, ni routes départementales, ni rues.</p></section>`;
+    <p class="hint">Source : Bison Futé (État), relevé toutes les 10 min : nationales, autoroutes non payantes et grandes agglomérations.${S.cfg.ttkey ? ' Plus TomTom (votre clé) : toutes les routes et rues, à l’ouverture de ce trajet.' : ' Pour les rues et autoroutes à péage, ajoutez une clé TomTom gratuite dans Réglages.'}</p></section>`;
 }
 /* Voie d'un train à une gare (gares homonymes regroupées). '' si non publiée. */
 function voie(num, uic) {
@@ -324,6 +361,7 @@ function relBlock(c) {
 function mountTrajet() {
   const main = $('#main');
   const fb = $('#favtg'); fb && (fb.onclick = () => { const c = current(); toggleFav({ type: 'route', a: c.from, b: c.to }); });
+  const cc = current(); cc && loadTomTom(cc.to);
   main.addEventListener('click', e => {
     const d = e.target.closest('[data-dep]'); if (d) return openTrain(d.dataset.dep, true);
     const s = e.target.closest('[data-sit]'); if (s) return openSit(s.dataset.sit);
@@ -721,6 +759,11 @@ function vSettings() {
     <div class="setrow"><div>Quand me prévenir<small>${c.alerts === 'smart' ? 'Seulement si votre prochain train ou le train suivi change : retard, suppression, retour à la normale.' : c.alerts === 'all' ? 'À chaque changement sur votre trajet.' : 'Jamais.'}</small></div>${seg('alerts', [['smart', 'Si ça change'], ['all', 'Tout'], ['off', 'Jamais']], c.alerts)}</div>
     <div class="setrow"><div>Temps pour rejoindre la gare<small>Pour « Partez maintenant ».</small></div>${seg('walk', [[5, '5'], [10, '10'], [15, '15'], [20, '20'], [30, '30 min']], c.walk)}</div>
     <div class="setrow"><div>Notifications de l’iPhone<small>${perm === 'granted' ? 'Autorisées.' : perm === 'denied' ? 'Refusées dans les réglages du navigateur.' : perm === 'indisponible' ? 'Ajoutez RailRadar à l’écran d’accueil (Safari, Partager) pour les activer. Elles arrivent quand l’app est ouverte ou en arrière-plan récent.' : 'Pas encore autorisées.'}</small></div>${perm === 'default' ? '<button class="rr-btn" id="perm">Autoriser</button>' : ''}</div></section>
+  <section class="block"><div class="block__h"><h2>Trafic routier détaillé</h2><span class="rr-time">facultatif</span></div>
+    <p class="hint" style="margin:8px 0">Par défaut, RailRadar utilise Bison Futé (grands axes). Avec une clé TomTom gratuite, il voit aussi les rues et les autoroutes à péage autour de vos gares d’arrivée.</p>
+    <ol class="ttsteps"><li>Créez un compte gratuit sur <a href="https://developer.tomtom.com/user/register" target="_blank" rel="noopener">developer.tomtom.com</a> (sans carte bancaire).</li><li>Dans votre tableau de bord, copiez la clé « API Key » proposée.</li><li>Collez-la ici :</li></ol>
+    <div class="setrow" style="border:0"><label class="field" style="flex:1"><input id="ttkey" placeholder="Clé TomTom" autocomplete="off" spellcheck="false" value="${esc(c.ttkey || '')}"></label><button class="rr-btn" id="ttsave">${c.ttkey ? 'Mettre à jour' : 'Enregistrer'}</button></div>
+    <p class="hint" style="margin-top:0">La clé reste sur cet appareil. ${c.ttkey ? `Demandes ce mois-ci : ${(store.get('ttq', {}).m === todayKey().slice(0, 7) ? store.get('ttq', {}).n : 0)} sur 2 500 gratuites.` : ''}</p></section>
   <section class="block"><div class="block__h"><h2>Affichage</h2></div>
     <div class="setrow"><div>Thème</div>${seg('theme', [['auto', 'Auto'], ['dark', 'Nuit'], ['light', 'Jour']], c.theme)}</div></section>
   <section class="block"><a class="item" href="#iphone" style="text-decoration:none;color:inherit"><span class="item__icon" data-status="ok">${icon('star')}</span><span class="item__t">Widget iPhone</span><span class="item__m">Votre trajet sur l’écran d’accueil, qui passe au plan B en cas de problème</span><span class="item__r">${icon('chevron')}</span></a></section>
@@ -740,6 +783,7 @@ function mountSettings() {
     const d = e.target.closest('[data-del]'); if (d) { S.favs.splice(+d.dataset.del, 1); saveFavs(); render(); return; }
     if (e.target.closest('#addtj')) openAdd();
   };
+  const ts = $('#ttsave'); ts && (ts.onclick = () => { S.cfg.ttkey = $('#ttkey').value.trim(); store.set('cfg', S.cfg); S.tt = {}; toast(S.cfg.ttkey ? 'Clé TomTom enregistrée' : 'Clé TomTom retirée', 'ok'); render(); });
   const p = $('#perm'); p && (p.onclick = async () => { try { await Notification.requestPermission(); } catch (e) {} render(); });
 }
 
