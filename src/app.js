@@ -727,7 +727,7 @@ function vIphone() {
 function mountIphone() {
   const b = $('#copyscript');
   const ready = () => { b.disabled = false; };
-  if (widgetCode) ready(); else fetch('widget/RailRadar.js').then(r => r.ok ? r.text() : Promise.reject()).then(t => { widgetCode = t; ready(); }).catch(() => { b.textContent = 'Script indisponible ici'; });
+  if (widgetCode) ready(); else fetch('widget/RailRadar.js?v=' + Date.now(), { cache: 'no-store' }).then(r => r.ok ? r.text() : Promise.reject()).then(t => { widgetCode = t; ready(); }).catch(() => { b.textContent = 'Script indisponible ici'; });
   const copy = async (txt, okMsg) => { try { await navigator.clipboard.writeText(txt); toast(okMsg, 'ok'); } catch (e) { toast('Copie refusée ici. Ouvrez RailRadar dans Safari.', 'unknown'); } };
   b.onclick = () => copy(widgetCode, 'Script copié. Collez-le dans Scriptable.');
   $('#copyparam').onclick = () => copy(favParam(), 'Paramètre copié');
