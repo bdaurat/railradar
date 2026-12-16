@@ -43,7 +43,7 @@ try:
         except ValueError: pass
         events.append({'k': KIND[kind], 'lat': round(float(lat.group(1)), 5), 'lon': round(float(lon.group(1)), 5),
                        'r': road.group(1).strip() if road else '', 'c': (com[0] if com else '')[:140],
-                       's': start.group(1)[:16] if start else '', 'e': end.group(1)[:16] if end else ''})
+                       's': start.group(1).strip() if start else '', 'e': end.group(1).strip() if end else ''})
 except Exception as err:
     print('évènements indisponibles :', err)
 

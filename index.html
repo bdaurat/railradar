@@ -1111,6 +1111,26 @@ function roadNear(uic, km = 15) {
   const hot = events.filter(e => ROAD_RANK[e.k] >= 4).length + jams.size;
   return { name: st.name, events, jams: Array.from(jams.values()).sort((a, b) => b.c - a.c || a.d - b.d), hot, at: S.road.updated };
 }
+// Commentaires Bison Futé : on garde le lieu lisible, on jette les références internes (arrêtés, numéros de PR).
+function cleanC(c) {
+  let x = String(c || '').split('\n')[0].replace(/^Point particulier\s*:\s*/i, '').replace(/^d[ée]but\s*:\s*/i, '').replace(/,?\s*fin\s*:.*$/i, '').trim();
+  const m = /situ[ée]e?\s+[\d\s]+m\s+.*?\bde\s+(.+)$/i.exec(x);
+  if (m) x = /^[\d\s()-]+$/.test(m[1]) ? '' : 'près de ' + m[1].replace(/\s*\(.*$/, '');
+  if (/^(arr[êe]t[ée]|A-\d|\w+-\d+-)/i.test(x) || x.length > 90) x = '';
+  return x;
+}
+const sinceTxt = s => { if (!s) return ''; const t = Date.parse(s); return t && Date.now() - t < 20 * 3600e3 && t <= Date.now() ? 'depuis ' + fmtT(t / 1000) : ''; };
+const surRoad = r => !r ? '' : /^A\d/.test(r) ? ' sur l’' + r : /^[NDM]\d/.test(r) ? ' sur la ' + r : ' · ' + r;
+/* L'alerte routière la plus grave près d'une gare, en clair : « Bouchon sur la N346, à 10 km, +12 min ». */
+function roadTop(uic) {
+  const c = S.tt[uic], t = c && c.list && c.list[0];
+  if (t) return `${t.k}${surRoad(t.r || t.from)}, à ${Math.max(1, Math.round(t.d))} km${t.delay >= 60 ? `, +${mins(t.delay)} min` : ''}`;
+  const R = roadNear(uic); if (!R) return '';
+  const j = R.jams.find(x => x.c) || null, e = R.events.find(x => ROAD_RANK[x.k] >= 4);
+  if (e && (!j || ROAD_RANK[e.k] >= 5)) { const w = cleanC(e.c); return `${e.k === 'Accident ou véhicule arrêté' ? 'Accident' : e.k}${surRoad(e.r)}${w ? ' ' + w : ''}, à ${Math.max(1, Math.round(e.d))} km`; }
+  if (j) return `Saturé${surRoad(j.r)}, à ${Math.max(1, Math.round(j.d))} km`;
+  const h = R.jams[0]; return h ? `Dense${surRoad(h.r)}, à ${Math.max(1, Math.round(h.d))} km` : '';
+}
 /* ---------- Option : clé TomTom personnelle (rues comprises) ----------
    La clé reste sur l'appareil. Appel seulement à l'ouverture d'un trajet, au plus toutes les 10 min par gare,
    avec un compteur pour rester sous le quota gratuit (2 500 demandes par mois). */
@@ -1152,7 +1172,7 @@ function roadBlock(uic) {
   const tt = ttRows(uic);
   const rows = tt + [
     ...R.jams.map(j => `<div class="msg" data-status="${j.c ? 'major' : 'delay'}"><span class="msg__i">${icon(j.c ? 'major' : 'delay')}</span><span><span class="tag">${j.c ? 'Saturé' : 'Dense'}</span>${esc(j.r)} · à ${Math.round(j.d)} km<small class="msg__r">Mesuré par les capteurs de l’État (${j.c ? j.c + ' point' + (j.c > 1 ? 's' : '') + ' saturé' + (j.c > 1 ? 's' : '') : ''}${j.c && j.h ? ', ' : ''}${j.h ? j.h + ' dense' + (j.h > 1 ? 's' : '') : ''})</small></span></div>`),
-    ...R.events.slice(0, 5).map(e => `<div class="msg" data-status="${ROAD_RANK[e.k] >= 4 ? 'major' : 'works'}"><span class="msg__i">${icon(ROAD_RANK[e.k] >= 4 ? 'major' : 'works')}</span><span><span class="tag">${esc(e.k)}</span>${esc(e.r || 'Route')} · à ${Math.round(e.d)} km<small class="msg__r">${esc(e.c)}</small></span></div>`)
+    ...R.events.slice(0, 5).map(e => `<div class="msg" data-status="${ROAD_RANK[e.k] >= 4 ? 'major' : 'works'}"><span class="msg__i">${icon(ROAD_RANK[e.k] >= 4 ? 'major' : 'works')}</span><span><span class="tag">${esc(e.k)}</span>${esc(e.r || 'Route')} · à ${Math.round(e.d)} km<small class="msg__r">${esc([cleanC(e.c), sinceTxt(e.s)].filter(Boolean).join(' · ') || 'Signalé par Bison Futé')}</small></span></div>`)
   ].join('');
   return `<section class="block"><div class="block__h"><h2>La route en sortant de la gare</h2><span class="rr-time">${fmtT(R.at)}</span></div>
     ${rows ? `<div class="msgs">${rows}</div>` : `<p class="muted" style="margin:12px 0 0">Rien de signalé sur les grands axes à moins de 15 km de ${esc(R.name)}.</p>`}
@@ -1309,7 +1329,7 @@ function miniHTML() {
   const R = roadNear(f.b);
   return `<div class="mini"><div class="mini__h"><span>${esc(stName(f.a))} → ${esc(stName(f.b))}</span><small>${S.M.source === 'live' ? fmtT(S.M.at / 1000) : 'figé'}</small></div>
     <div class="mini__v" data-status="${v.st}"><b>${v.big}</b><span>${v.sub}</span></div>${rows}
-    ${R && R.hot ? `<div class="mini__road">Route : ${R.hot} alerte${R.hot > 1 ? 's' : ''} près de ${esc(R.name)}</div>` : ''}</div>`;
+    ${roadTop(f.b) ? `<div class="mini__road">Route près de ${esc(stName(f.b))} : ${esc(roadTop(f.b))}</div>` : ''}</div>`;
 }
 function renderPip() { if (S.pip && !S.pip.closed) S.pip.document.body.innerHTML = miniHTML(); }
 async function openPip() {
@@ -1495,7 +1515,7 @@ function resolveFav(f) {
     else if (x.canceled) { note = `Le ${fmtT(x.depSch)} est supprimé${r ? ` · plan B ${fmtT(r.dep)}${voie(r.num, f.a) ? ' voie ' + voie(r.num, f.a) : ''}, arr. ${fmtT(r.arr)}` : ''}`; chip = 'Supprimé'; }
     else if (late >= 300) { note = `Le ${fmtT(x.depSch)} part à ${fmtT(x.dep)} · arr. ${fmtT(x.arr)}`; chip = `+${mins(late)} min`; }
     else { note = `Prochain ${fmtT(x.dep)}${voie(x.num, f.a) ? ' voie ' + voie(x.num, f.a) : ''}, ${inMin(x.dep - nowS())} · arr. ${fmtT(x.arr)}`; chip = 'À l’heure'; }
-    const R = roadNear(f.b); if (R && R.hot) note += ` · route : ${R.hot} alerte${R.hot > 1 ? 's' : ''} près de ${stName(f.b)}`;
+    const rt = roadTop(f.b); if (rt) note += ` · route : ${rt}`;
     return { f, kind: f.at ? `Trajet · dès ${f.at} h` : 'Trajet', name: `${stName(f.a)} → ${stName(f.b)}`, status: v.st, note, chip, v, href: `#trajet-${f.a}-${f.b}` };
   }
   if (f.type === 'station') {
@@ -1984,7 +2004,7 @@ function toast(msg, st) {
 
 
 let widgetCode = '';
-const favParam = () => S.favs.slice(0, 6).map(f => f.type === 'route' ? `${stName(f.a)} > ${stName(f.b)}${f.at ? ' @' + f.at : ''}` : f.type === 'station' ? stName(f.id) : f.id).join('; ') || 'Lyon Part Dieu > Grenoble; Grenoble > Lyon Part Dieu';
+const favParam = () => (S.favs.slice(0, 6).map(f => f.type === 'route' ? `${stName(f.a)} > ${stName(f.b)}${f.at ? ' @' + f.at : ''}` : f.type === 'station' ? stName(f.id) : f.id).join('; ') || 'Lyon Part Dieu > Grenoble; Grenoble > Lyon Part Dieu') + ((S.cfg.ttkey || '').trim() ? '; tomtom:' + S.cfg.ttkey.trim() : '');
 function vIphone() {
   const step = (n, t, body) => `<li class="step"><span class="step__n">${n}</span><div><b>${t}</b><div class="muted" style="font-size:14px;margin-top:2px">${body}</div></div></li>`;
   return `<h1 class="page__h">Widget iPhone</h1><p class="lead">Vos favoris sur l’écran d’accueil, avec le même bandeau que l’app : « Tout roule » quand tout va bien, sinon le problème et le plan B. Il passe par l’app gratuite Scriptable.</p>
@@ -1993,7 +2013,7 @@ function vIphone() {
     ${step(2, 'Copier le script', `<button class="rr-btn rr-btn--primary" id="copyscript" style="margin-top:8px" disabled>Copier le script RailRadar</button>`)}
     ${step(3, 'Le coller dans Scriptable', 'Ouvrez Scriptable, touchez <b>+</b> en haut à droite, collez, puis touchez le titre pour le renommer « RailRadar ». Touchez ▶︎ pour vérifier.')}
     ${step(4, 'Ajouter le widget', 'Appui long sur l’écran d’accueil, <b>+</b> en haut à gauche, cherchez Scriptable, choisissez une taille, puis <b>Ajouter le widget</b>.')}
-    ${step(5, 'Le relier à vos favoris', `Appui long sur le widget, <b>Modifier le widget</b> : Script = RailRadar, et dans <b>Parameter</b> collez :<div class="param" id="param">${esc(favParam())}</div><button class="rr-btn" id="copyparam">Copier le paramètre</button>`)}
+    ${step(5, 'Le relier à vos favoris', `Appui long sur le widget, <b>Modifier le widget</b> : Script = RailRadar, et dans <b>Parameter</b> collez :<div class="param" id="param">${esc(favParam())}</div><button class="rr-btn" id="copyparam">Copier le paramètre</button>${(S.cfg.ttkey || '').trim() ? '<p class="hint">Votre clé TomTom est incluse à la fin : le widget détaille aussi les bouchons des rues autour de votre gare d’arrivée. Ne partagez pas ce paramètre.</p>' : ''}`)}
   </ol></section>
   <section><div class="panel"><div class="rr-overline">Format du paramètre</div>
     <dl class="kv"><dt>Trajet</dt><dd>Givors &gt; Lyon Part Dieu</dd><dt>Retour</dt><dd>Lyon Part Dieu &gt; Givors @16<br><span class="faint">« @16 » : mis en avant à partir de 16 h</span></dd><dt>Gare</dt><dd>Lyon Part Dieu</dd><dt>Train</dt><dd>6194</dd><dt>Plusieurs</dt><dd>séparés par « ; »</dd></dl>
