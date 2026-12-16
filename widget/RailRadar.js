@@ -1,28 +1,29 @@
 // RailRadar — widget iPhone pour l'app Scriptable
 // Données : flux GTFS-RT SNCF (open data, via transport.data.gouv.fr). Outil indépendant, non affilié à la SNCF.
 //
-// Votre trajet : appui long sur le widget > Modifier le widget > Parameter.
-//   Lyon Part Dieu > Grenoble | 13
-// Le widget affiche l'aller, puis le retour à partir de 13 h (« | 13 »). Sans « | 13 », toujours le même sens.
-// Tout va bien : prochain départ. Train supprimé ou en retard : il bascule sur le prochain départ réel (plan B).
+// Vos favoris : appui long sur le widget > Modifier le widget > Parameter, séparés par « ; » :
+//   Givors > Lyon Part Dieu; Lyon Part Dieu > Givors; Lyon Part Dieu; 6194
+// Un trajet = « Départ > Arrivée » (un sens ; ajoutez vos retours comme d'autres trajets), une gare, ou un numéro de train.
+// Tout va bien : « Tout roule » et le prochain départ. Un souci : le bandeau passe en couleur et donne le plan B.
 
 const APP = 'https://bdaurat.github.io/railradar/';
 const FEED = 'https://proxy.transport.data.gouv.fr/resource/sncf-gtfs-rt-trip-updates';
-const DEFAULT_PARAM = 'Lyon Part Dieu > Grenoble | 13';
+const DEFAULT_PARAM = 'Lyon Part Dieu > Grenoble; Grenoble > Lyon Part Dieu';
 const PARAM = (typeof args !== 'undefined' && args.widgetParameter) || DEFAULT_PARAM;
 
 /* ---------- Couleurs RailRadar (Jour / Nuit) ---------- */
 const C = (l, d) => Color.dynamic(new Color(l), new Color(d));
 const COL = typeof Color === 'undefined' ? {} : {
-  bg: C('#FFFFFF', '#161C2A'), well: C('#F4F2ED', '#1E2536'), ink: C('#141924', '#F1F3F8'), muted: C('#525B6D', '#A9B1C4'), faint: C('#5F687A', '#8F98AD'),
+  bg: C('#F4F2ED', '#0E121C'), line: C('#E2DED5', '#232B3D'), ink: C('#141924', '#F1F3F8'), muted: C('#525B6D', '#A9B1C4'), faint: C('#6A7183', '#8F98AD'),
   brand: C('#9B165E', '#F58BB6'),
   ok: C('#13744A', '#3DD68C'), delay: C('#8F5300', '#F5B544'), major: C('#C0222B', '#FF7A7A'), unknown: C('#525B6D', '#A9B1C4'),
-  onStatus: C('#FFFFFF', '#0E121C'), onStatusSoft: Color.dynamic(new Color('#FFFFFF', 0.85), new Color('#0E121C', 0.8))
+  onStatus: C('#FFFFFF', '#0E121C'), onStatusSoft: Color.dynamic(new Color('#FFFFFF', 0.86), new Color('#0E121C', 0.8))
 };
 const norm = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[-'’]/g, ' ').replace(/\s+/g, ' ').trim();
 const hhmm = sec => { const d = new Date(sec * 1000); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const mins = s => Math.round(s / 60);
-const inMin = s => { const m = Math.max(0, Math.round(s / 60)); return m < 60 ? `dans ${m} min` : `dans ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
+const inMin = s => { const m = Math.max(0, Math.round(s / 60)); return m <= 0 ? 'maintenant' : m < 60 ? `dans ${m} min` : `dans ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
+const RANK = { ok: 0, unknown: 1, delay: 2, major: 3 };
 const KIND = { 'Train TER': 'TER', 'TGV INOUI': 'TGV INOUI', 'Car TER': 'Car TER', 'INTERCITES': 'Intercités', 'OUIGO': 'OUIGO', 'ICE': 'ICE', 'Lyria': 'Lyria', 'TramTrain': 'Tram-train', 'Train': 'Train', 'Car à réservation': 'Car', 'Navette': 'Navette' };
 
 /* ---------- Cache ---------- */
@@ -75,25 +76,18 @@ function decodeTU(u8, keep) {
   return { ts, trips };
 }
 
-/* ---------- Trajet ---------- */
-function parseParam(param, stations) {
+/* ---------- Favoris ---------- */
+function parseFavs(param, stations) {
   const byKey = new Map(); // nom normalisé -> { name, uics:Set }
   for (const s of stations) { const k = norm(s[1]); if (!byKey.has(k)) byKey.set(k, { name: s[1], uics: new Set(), big: 0 }); const v = byKey.get(k); v.uics.add(s[0]); if (/A/.test(s[4] || '')) v.big = 1; }
   const best = list => list.sort((x, y) => y.big - x.big || x.name.length - y.name.length)[0] || null;
-  const find = q => { const k = norm(q); if (byKey.has(k)) return byKey.get(k); const all = Array.from(byKey.entries()); return best(all.filter(e => e[0].startsWith(k)).map(e => e[1])) || best(all.filter(e => e[0].includes(k)).map(e => e[1])); };
-  // Compatible avec l'ancien format « Gare; A > B; 6194 » : on prend le premier trajet.
-  const seg = param.split(/[;\n]/).map(x => x.trim()).find(x => /(>|→|->)/.test(x));
-  if (!seg) return { error: 'Indiquez votre trajet, par exemple : Lyon Part Dieu > Grenoble | 13' };
-  const [route, sw] = seg.split('|').map(x => x.trim());
-  const parts = route.split(/\s*(?:>|→|->)\s*/);
-  const a = find(parts[0]), b = find(parts[1] || '');
-  if (!a || !b) return { error: `Gare introuvable : ${!a ? parts[0] : parts[1]}` };
-  const switchAt = sw && /^\d{1,2}/.test(sw) ? parseInt(sw, 10) : null;
-  return { a, b, switchAt };
-}
-function direction(tj, now) {
-  const back = tj.switchAt != null && new Date(now * 1000).getHours() >= tj.switchAt;
-  return back ? { from: tj.b, to: tj.a, back: true } : { from: tj.a, to: tj.b, back: false };
+  const find = q => { const k = norm(q); if (!k) return null; if (byKey.has(k)) return byKey.get(k); const all = Array.from(byKey.entries()); return best(all.filter(e => e[0].startsWith(k)).map(e => e[1])) || best(all.filter(e => e[0].includes(k)).map(e => e[1])); };
+  return param.split(/[;\n]/).map(x => x.split('|')[0].trim()).filter(Boolean).slice(0, 8).map(x => {
+    if (/^\d{3,6}$/.test(x)) return { type: 'train', num: x, name: 'Train ' + x };
+    const parts = x.split(/\s*(?:>|→|->)\s*/);
+    if (parts.length === 2) { const a = find(parts[0]), b = find(parts[1]); return a && b ? { type: 'route', a, b, name: a.name + ' → ' + b.name } : { type: 'bad', name: x }; }
+    const s = find(x); return s ? { type: 'station', s, name: s.name } : { type: 'bad', name: x };
+  });
 }
 function departures(trips, from, to, now) {
   const out = [];
@@ -110,32 +104,59 @@ function departures(trips, from, to, now) {
 }
 function verdict(list, now) {
   const real = list.filter(d => !d.canceled), first = list[0], firstReal = real[0];
-  if (!first) return { st: 'unknown', big: 'Aucun train', sub: 'Pas de train direct dans les 6 h à venir.', list };
-  if (first.canceled) return { st: 'major', big: `${hhmm(first.depSch)} supprimé`, sub: firstReal ? `Plan B : ${hhmm(firstReal.dep)}, arrivée ${hhmm(firstReal.arr)}` : 'Pas d’autre train direct', next: firstReal, list };
+  if (!first) return { st: 'unknown', big: 'Aucun train à l’horizon.', sub: 'Pas de train direct dans les 6 h.', short: 'Aucun train direct' };
+  if (first.canceled) return { st: 'major', big: `Le ${hhmm(first.depSch)} est supprimé.`, sub: firstReal ? `Prochain départ réel : ${hhmm(firstReal.dep)}, ${inMin(firstReal.dep - now)}, arrivée ${hhmm(firstReal.arr)}.` : 'Aucun autre train direct dans les prochaines heures.', short: firstReal ? `${hhmm(first.depSch)} supprimé · plan B ${hhmm(firstReal.dep)}` : `${hhmm(first.depSch)} supprimé`, tiny: `${hhmm(first.depSch)} supprimé.`, tinySub: firstReal ? `Plan B : ${hhmm(firstReal.dep)}, arrivée ${hhmm(firstReal.arr)}` : 'Pas d’autre train direct' };
   const late = Math.max(first.dDelay, first.aDelay);
   if (late >= 300) {
     const fastest = real.slice(0, 4).sort((x, y) => x.arr - y.arr)[0];
-    const alt = fastest && fastest.num !== first.num && fastest.arr < first.arr ? fastest : null;
-    return { st: first.aDelay >= 1800 ? 'major' : 'delay', big: `${hhmm(first.depSch)} +${mins(late)} min`, sub: alt ? `Plus rapide : ${hhmm(alt.dep)}, arrivée ${hhmm(alt.arr)}` : `Départ ${hhmm(first.dep)}, arrivée ${hhmm(first.arr)}`, next: alt || first, list };
+    const alt = fastest && fastest.num !== first.num && fastest.arr < first.arr ? ` Le ${hhmm(fastest.depSch)} arrive avant, à ${hhmm(fastest.arr)}.` : '';
+    return { st: first.aDelay >= 1800 ? 'major' : 'delay', big: `Le ${hhmm(first.depSch)} a ${mins(late)} min de retard.`, sub: `Départ ${hhmm(first.dep)}, arrivée ${hhmm(first.arr)} au lieu de ${hhmm(first.arrSch)}.${alt}`, short: `${hhmm(first.depSch)} +${mins(late)} min`, tiny: `${hhmm(first.depSch)} +${mins(late)} min`, tinySub: `Arrivée ${hhmm(first.arr)}` };
   }
-  return { st: 'ok', big: 'Tout roule', sub: `${hhmm(first.dep)} ${inMin(first.dep - now)} · arrivée ${hhmm(first.arr)}`, next: first, list };
+  return { st: 'ok', big: 'Tout roule.', sub: `Prochain train à ${hhmm(first.dep)}, ${inMin(first.dep - now)}. Arrivée ${hhmm(first.arr)}.`, short: `Prochain ${hhmm(first.dep)} · arr. ${hhmm(first.arr)}` };
+}
+const rowOf = d => {
+  const late = Math.max(d.dDelay, d.aDelay);
+  return { t: hhmm(d.depSch), x: d.canceled, st: d.canceled ? 'major' : late >= 300 ? (d.aDelay >= 1800 ? 'major' : 'delay') : 'ok', note: d.canceled ? 'SUPPRIMÉ' : late >= 60 ? `+${mins(late)} MIN` : 'À L’HEURE', arr: d.canceled ? '—' : `arr. ${hhmm(d.arr)}`, k: `${d.kind} ${d.num}` };
+};
+function evaluate(f, trips, now, names) {
+  if (f.type === 'bad') return { name: f.name, kind: '?', st: 'unknown', short: 'Introuvable' };
+  if (f.type === 'route') {
+    const list = departures(trips, f.a, f.b, now), v = verdict(list, now);
+    return { name: f.name, from: f.a.name, to: f.b.name, kind: 'Trajet', st: v.st, big: v.big, sub: v.sub, short: v.short, tiny: v.tiny, tinySub: v.tinySub, rows: list.slice(0, 4).map(rowOf) };
+  }
+  if (f.type === 'train') {
+    const t = trips.find(x => x.num === f.num);
+    if (!t) return { name: f.name, kind: 'Train', st: 'unknown', short: 'Ne circule pas aujourd’hui' };
+    const next = t.stops.find(s => (s.dep || s.arr) >= now) || t.stops[t.stops.length - 1];
+    const d = Math.max(next.depDelay, next.arrDelay), dest = names.get(t.stops[t.stops.length - 1].uic) || '';
+    const st = t.rel === 3 ? 'major' : d >= 1800 ? 'major' : d >= 300 ? 'delay' : 'ok';
+    return { name: `${t.kind} ${f.num} → ${dest}`, kind: 'Train', st, short: t.rel === 3 ? 'Supprimé' : d >= 60 ? `+${mins(d)} min` : 'À l’heure', big: t.rel === 3 ? `Le ${f.num} est supprimé.` : `Le ${f.num} a ${mins(d)} min de retard.`, sub: `Train vers ${dest}.` };
+  }
+  let n = 0, late = 0, canc = 0;
+  for (const t of trips) t.stops.forEach(s => { const tt = s.dep || s.arr; if (!f.s.uics.has(s.uic) || tt < now - 600 || tt > now + 3 * 3600) return; n++; if (t.rel === 3 || s.skipped) canc++; else if (Math.max(s.depDelay, s.arrDelay) >= 300) late++; });
+  const st = canc >= 2 ? 'major' : (canc || late) ? 'delay' : n ? 'ok' : 'unknown';
+  return { name: f.name, kind: 'Gare', st, short: canc ? `${canc} suppr. · ${late} en retard` : late ? `${late} en retard sur ${n}` : n ? `${n} passages, à l’heure` : 'Aucun passage', big: `${f.name} : ${canc ? canc + ' suppression' + (canc > 1 ? 's' : '') : late + ' train' + (late > 1 ? 's' : '') + ' en retard'}.`, sub: `Sur ${n} passages dans les 3 h.` };
 }
 
 /* ---------- Données ---------- */
 async function loadData() {
   const stations = await getStations();
-  const tj = parseParam(PARAM, stations);
-  if (tj.error) return { error: tj.error };
-  const now = Date.now() / 1000, dir = direction(tj, now);
-  const watch = new Set([...tj.a.uics, ...tj.b.uics]);
+  const favs = parseFavs(PARAM, stations);
+  if (!favs.length || favs.every(f => f.type === 'bad')) return { error: 'Indiquez vos favoris, par exemple : Givors > Lyon Part Dieu; Lyon Part Dieu > Givors' };
+  const watch = new Set(), nums = new Set();
+  favs.forEach(f => { if (f.s) f.s.uics.forEach(u => watch.add(u)); if (f.a) { f.a.uics.forEach(u => watch.add(u)); f.b.uics.forEach(u => watch.add(u)); } if (f.num) nums.add(f.num); });
   const req = new Request(FEED); req.timeoutInterval = 25;
   const data = await req.load();
   const u8 = Uint8Array.from(data.getBytes());
-  const { ts, trips } = decodeTU(u8, t => t.stops.some(s => watch.has(s.uic)));
-  const v = verdict(departures(trips, dir.from, dir.to, now), now);
-  const res = { ts: ts || Math.floor(now), from: dir.from.name, to: dir.to.name, back: dir.back, st: v.st, big: v.big, sub: v.sub,
-    rows: v.list.slice(0, 5).map(d => ({ t: hhmm(d.depSch), st: d.canceled ? 'major' : Math.max(d.dDelay, d.aDelay) >= 300 ? (d.aDelay >= 1800 ? 'major' : 'delay') : 'ok', note: d.canceled ? 'Supprimé' : Math.max(d.dDelay, d.aDelay) >= 60 ? `+${mins(Math.max(d.dDelay, d.aDelay))} min` : 'À l’heure', arr: d.canceled ? '' : hhmm(d.arr), k: `${d.kind} ${d.num}` })) };
-  writeCache('last2.json', res);
+  const { ts, trips } = decodeTU(u8, t => nums.has(t.num) || t.stops.some(s => watch.has(s.uic)));
+  const now = Date.now() / 1000, names = new Map(stations.map(s => [s[0], s[1]]));
+  const items = favs.map(f => evaluate(f, trips, now, names));
+  // Les gares très fréquentées ont presque toujours un retard quelque part : le bandeau ne regarde que vos trajets et vos trains.
+  const hit = items.filter(x => x.kind !== 'Gare' && (x.st === 'delay' || x.st === 'major')).sort((a, b) => RANK[b.st] - RANK[a.st]);
+  // Le trajet mis en avant : celui qui pose problème, sinon le premier trajet qui a un train à venir.
+  const focus = hit[0] || items.find(x => x.rows && x.rows.length) || items[0];
+  const res = { ts: ts || Math.floor(now), items, focus: items.indexOf(focus), hit: hit.length };
+  writeCache('last3.json', res);
   return res;
 }
 
@@ -149,57 +170,91 @@ function sym(name, color, size) { const s = SFSymbol.named(name); s.applyFont(Fo
 function addSym(stack, name, color, size) { const x = sym(name, color, size); const w = stack.addImage(x.i); w.tintColor = color; w.imageSize = new Size(size, size); return w; }
 function text(stack, t, font, color, lines) { const x = stack.addText(t); x.font = font; x.textColor = color; if (lines) x.lineLimit = lines; return x; }
 
-const short = n => n.length > 18 ? n.split(/[ -]/)[0] : n;
+/* Police condensée intégrée à iOS, proche de l'app */
+const cond = (size, w) => Font.custom(w === 'b' ? 'AvenirNextCondensed-Bold' : 'AvenirNextCondensed-Heavy', size);
+const up = s => s.toLocaleUpperCase('fr-FR');
+const short = n => n.length > 16 ? n.replace(/^(.{0,15}\S*).*/, '$1') : n;
+
+function band(w, st, big, sub, family) {
+  const b = w.addStack(); b.layoutVertically(); b.backgroundColor = COL[st] || COL.unknown; b.cornerRadius = family === 'small' ? 14 : 16;
+  b.setPadding(family === 'small' ? 10 : 12, 14, family === 'small' ? 10 : 12, 14);
+  const r1 = b.addStack(); const t = text(r1, big, cond(family === 'small' ? 22 : family === 'large' ? 30 : 25), COL.onStatus, 2); t.minimumScaleFactor = 0.6; r1.addSpacer();
+  if (sub) { b.addSpacer(2); text(b, sub, Font.mediumSystemFont(family === 'small' ? 11 : 12), COL.onStatusSoft, family === 'small' ? 3 : 2); }
+  return b;
+}
+function boardRow(w, r, next) {
+  const row = w.addStack(); row.centerAlignContent(); row.spacing = 10; row.setPadding(5, 0, 5, 0);
+  const bar = row.addStack(); bar.size = new Size(3, 26); bar.cornerRadius = 2; bar.backgroundColor = next ? COL.brand : new Color('#000000', 0);
+  const tt = text(row, r.t, cond(24), r.x ? COL.faint : COL.ink);
+  const mid = row.addStack(); mid.layoutVertically();
+  text(mid, r.arr, Font.semiboldSystemFont(12), COL.ink, 1);
+  text(mid, r.k, Font.mediumMonospacedSystemFont(10), COL.muted, 1);
+  row.addSpacer();
+  text(row, r.note, Font.boldMonospacedSystemFont(11), COL[r.st], 1);
+}
 async function build(res, family, err) {
   const w = new ListWidget();
-  const problem = res && !res.error && (res.st === 'delay' || res.st === 'major');
-  const ink = problem ? COL.onStatus : COL.ink, sub = problem ? COL.onStatusSoft : COL.muted;
-  w.backgroundColor = problem ? COL[res.st] : COL.bg; w.url = APP + '#trajet';
+  w.backgroundColor = COL.bg; w.url = APP + '#accueil';
   w.refreshAfterDate = new Date(Date.now() + 5 * 60 * 1000);
-  const pad = family === 'small' ? 14 : 16; w.setPadding(pad, pad, pad, pad);
-
-  const head = w.addStack(); head.centerAlignContent(); head.spacing = 6;
-  const img = await logo(); if (img) { const li = head.addImage(img); li.imageSize = new Size(16, 16); li.cornerRadius = 4; }
-  if (res && !res.error) text(head, family === 'small' ? `${res.back ? 'RETOUR' : 'ALLER'}` : `${short(res.from)} → ${short(res.to)}`, Font.semiboldSystemFont(12), problem ? ink : COL.brand, 1);
-  else text(head, 'RailRadar', Font.boldRoundedSystemFont(13), ink);
-  head.addSpacer();
-  if (family !== 'small' && res && !res.error) text(head, (err ? 'Hors ligne · ' : '') + hhmm(res.ts), Font.mediumMonospacedSystemFont(11), sub);
+  const pad = family === 'small' ? 12 : 14; w.setPadding(pad, pad, pad, pad);
 
   if (!res || res.error) {
-    w.addSpacer();
-    text(w, res ? 'Trajet à régler' : 'Flux indisponible', Font.boldSystemFont(15), ink);
-    text(w, res ? res.error : 'Réessai automatique bientôt.', Font.systemFont(12), sub, 3);
+    const h = w.addStack(); const img = await logo(); if (img) { const li = h.addImage(img); li.imageSize = new Size(16, 16); li.cornerRadius = 4; h.addSpacer(6); }
+    text(h, 'RailRadar', Font.boldRoundedSystemFont(13), COL.ink); w.addSpacer();
+    text(w, res ? 'Favoris à régler' : 'Flux indisponible', cond(20), COL.ink);
+    text(w, res ? res.error : 'Réessai automatique bientôt.', Font.systemFont(12), COL.muted, 3);
     return w;
   }
+  const items = res.items, f = items[res.focus];
+  const allOk = !res.hit;
+  const others = items.filter((x, i) => i !== res.focus);
 
-  w.addSpacer();
-  const bigSize = family === 'small' ? 22 : family === 'large' ? 30 : 26;
-  const big = text(w, res.big, Font.heavySystemFont(bigSize), problem ? ink : COL[res.st] || ink, 2); big.minimumScaleFactor = 0.7;
-  w.addSpacer(4);
-  text(w, res.sub, Font.mediumSystemFont(family === 'small' ? 11 : 13), sub, family === 'small' ? 3 : 2);
+  // En-tête : le trajet mis en avant, façon titre de l'app
+  const head = w.addStack(); head.centerAlignContent(); head.spacing = 6;
+  if (f.from && family === 'small') { const h = text(head, `${up(short(f.from))} → ${up(short(f.to))}`, cond(14), COL.ink, 1); h.minimumScaleFactor = 0.6; }
+  else if (f.from) {
+    text(head, up(short(f.from)), cond(family === 'small' ? 14 : 17), COL.ink, 1);
+    text(head, '→', Font.boldSystemFont(family === 'small' ? 12 : 14), COL.brand);
+    text(head, up(short(f.to)), cond(family === 'small' ? 14 : 17), COL.ink, 1);
+  } else text(head, up(f.name), cond(family === 'small' ? 14 : 17), COL.ink, 1);
+  head.addSpacer();
+  if (family !== 'small') text(head, (err ? 'Hors ligne ' : '') + hhmm(res.ts), Font.mediumMonospacedSystemFont(10), COL.faint);
+  w.addSpacer(family === 'small' ? 6 : 8);
 
-  if (family === 'large') {
-    w.addSpacer(14);
-    for (const r of res.rows) {
-      const row = w.addStack(); row.centerAlignContent(); row.spacing = 10;
-      row.backgroundColor = problem ? new Color('#000000', 0.12) : COL.well; row.cornerRadius = 10; row.setPadding(8, 10, 8, 10);
-      text(row, r.t, Font.boldMonospacedSystemFont(15), ink);
-      text(row, r.arr ? `arr. ${r.arr}` : '—', Font.mediumSystemFont(12), sub);
-      row.addSpacer();
-      text(row, r.note, Font.semiboldSystemFont(12), problem ? ink : COL[r.st], 1);
-      w.addSpacer(5);
+  // Bandeau : « Tout roule » si tous les favoris vont bien, sinon le problème et le plan B
+  let big = f.big || 'Tout roule.', sub = f.sub || '';
+  if (allOk) { big = 'Tout roule.'; sub = f.rows && f.rows.length ? f.short + (items.length > 1 ? ` · ${items.length} favoris OK` : '') : `${items.length} favori${items.length > 1 ? 's' : ''}, rien à signaler.`; }
+  else if (family === 'small') { big = f.tiny || big; sub = f.tinySub || f.short; }
+  band(w, allOk ? 'ok' : f.st, big, sub, family);
+
+  if (family === 'small') { w.addSpacer(); text(w, (err ? 'Hors ligne · ' : 'Màj ') + hhmm(res.ts) + (res.hit > 1 ? ` · ${res.hit} touchés` : ''), Font.mediumMonospacedSystemFont(10), COL.faint); return w; }
+
+  w.addSpacer(6);
+  const rows = (f.rows || []).slice(0, family === 'large' ? 4 : 1);
+  const nextIdx = rows.findIndex(r => !r.x);
+  if (family === 'medium') {
+    // le prochain départ réel (le plan B s'il y a un souci), comme sur le tableau de l'app
+    const r = f.rows && (allOk ? f.rows[0] : f.rows.find(x => !x.x));
+    if (r) boardRow(w, r, !allOk);
+  } else {
+    rows.forEach((r, i) => { boardRow(w, r, i === nextIdx && !allOk); if (i < rows.length - 1) { const sep = w.addStack(); sep.size = new Size(0, 1); sep.backgroundColor = COL.line; } });
+    if (others.length) {
+      w.addSpacer(8);
+      text(w, 'AUTRES FAVORIS', Font.boldMonospacedSystemFont(10), COL.muted);
+      w.addSpacer(3);
+      for (const o of others.slice(0, 3)) { const l = w.addStack(); l.centerAlignContent(); l.spacing = 6; l.setPadding(2, 0, 2, 0);
+        text(l, '●', Font.systemFont(8), COL[o.st]); text(l, o.name, Font.semiboldSystemFont(12), COL.ink, 1); l.addSpacer(); text(l, o.short, Font.mediumSystemFont(11), COL.muted, 1); }
     }
   }
   w.addSpacer();
-  if (family === 'small') text(w, (err ? 'Hors ligne · ' : 'Màj ') + hhmm(res.ts), Font.mediumMonospacedSystemFont(10), sub);
-  if (family === 'large') { const f = w.addStack(); text(f, 'Open data SNCF · outil indépendant', Font.systemFont(10), sub); f.addSpacer(); text(f, 'Toucher pour ouvrir', Font.systemFont(10), problem ? ink : COL.brand); }
+  if (family === 'large') { const ft = w.addStack(); text(ft, 'Open data SNCF · outil indépendant', Font.systemFont(9), COL.faint); ft.addSpacer(); text(ft, 'Toucher pour ouvrir', Font.systemFont(9), COL.brand); }
   return w;
 }
 
 /* ---------- Lancement ---------- */
 if (typeof Script !== 'undefined') {
   let res = null, err = null;
-  try { res = await loadData(); } catch (e) { err = e; res = readCache('last2.json'); }
+  try { res = await loadData(); } catch (e) { err = e; res = readCache('last3.json'); }
   const family = config.runsInWidget ? config.widgetFamily : 'medium';
   const widget = await build(res, family, err);
   if (config.runsInWidget) Script.setWidget(widget);

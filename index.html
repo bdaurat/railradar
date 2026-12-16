@@ -564,6 +564,28 @@ main { max-width: 760px; }
 .item__icon { background: none; width: 24px; }
 .sug { margin-top: -4px; background: var(--surface); border: 1px solid var(--line-strong); border-radius: var(--radius-sm); padding: 0 12px; }
 .sug .item:last-child { border-bottom: 0; }
+
+/* v3 : favoris en accueil */
+@media (min-width: 900px) { .nav { grid-template-columns: 1fr; } }
+.row { padding-left: 14px; }
+.row[data-next]::before, .row[data-next]::before { left: 0; border-radius: 4px; }
+@media (min-width: 600px) { .row[data-next]::before { left: 0; } }
+.home__date { font: 600 12px/16px var(--font-mono); text-transform: uppercase; letter-spacing: .08em; color: var(--brand-ink); margin: 4px 0 12px; }
+.favs { display: flex; flex-direction: column; }
+.fav { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; align-items: center; width: 100%; padding: 14px 0 14px 14px; border: 0; border-bottom: 1px solid var(--line); background: none; text-align: left; color: var(--ink); text-decoration: none; cursor: pointer; position: relative; }
+.fav::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px; border-radius: 4px; background: var(--c); opacity: .9; }
+.fav:hover .fav__n { color: var(--brand-ink); }
+.fav__k { grid-column: 1; font: 600 11px/14px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); }
+.fav__n { grid-column: 1; font: 800 24px/1.05 var(--font-display); font-stretch: 75%; text-transform: uppercase; transition: color var(--duration-fast) var(--ease-out); }
+.fav__note { grid-column: 1; font: 500 14px/19px var(--font-sans); color: var(--ink-muted); }
+.fav__s { grid-column: 2; grid-row: 1 / span 3; font: 700 12px/1 var(--font-mono); text-transform: uppercase; letter-spacing: .04em; color: var(--c); padding: 6px 8px; border-radius: 6px; background: var(--s); white-space: nowrap; }
+.fav[data-status="ok"] .fav__s { background: transparent; padding-right: 0; }
+.addback { display: block; width: 100%; margin-top: 10px; padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); background: none; color: var(--brand-ink); font: 600 14px/1.3 var(--font-sans); text-align: left; cursor: pointer; }
+.back { display: inline-block; font: 600 13px/1 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--brand-ink); text-decoration: none; margin: 2px 0 6px; }
+.route__ctl { display: flex; gap: 8px; flex-wrap: wrap; }
+a.swap { text-decoration: none; }
+.swap[aria-pressed="true"] { border-color: var(--brand-ink); color: var(--brand-ink); }
+.kindl { display: block; font: 600 11px/14px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); }
 </style>
 </head>
 <body>
@@ -980,16 +1002,24 @@ const NAV_ICONS = {
 const navIcon = k => `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_ICONS[k]}</svg>`;
 
 /* ---------- État ---------- */
-const oldFavs = store.get('favs', null);
-let trajets = store.get('trajets', null);
-if (!trajets) { const r = (oldFavs || []).find(f => f.type === 'route'); trajets = r ? [{ a: r.a, b: r.b, back: true, switchAt: 13 }] : []; store.set('trajets', trajets); }
+/* Favoris : trajets (chacun dans un sens précis, autant de retours que voulu), gares, trains */
+const favKey = f => f.type === 'route' ? `r:${f.a}:${f.b}` : `${f.type[0]}:${f.id}`;
+function initialFavs() {
+  const v3 = store.get('favs3', null); if (v3) return v3;
+  const out = [], add = f => { if (!out.some(x => favKey(x) === favKey(f))) out.push(f); };
+  (store.get('trajets', []) || []).forEach(t => { add({ type: 'route', a: t.a, b: t.b }); if (t.back) add({ type: 'route', a: t.b, b: t.a }); });
+  (store.get('favs', []) || []).forEach(add);
+  store.set('favs3', out); return out;
+}
 const S = {
-  M: null, stations: null, trajets, active: Math.min(store.get('active', 0), Math.max(0, trajets.length - 1)),
+  M: null, stations: null, favs: initialFavs(),
   cfg: Object.assign({ theme: 'auto', refresh: 60, alerts: 'smart', walk: 15 }, store.get('cfg', {})),
-  flip: store.get('flip', null), taken: store.get('taken', null), stats: null, statsErr: '',
+  taken: store.get('taken', null), stats: null, statsErr: '',
   liveBlocked: false, loading: false, lastError: '', filter: 'all', q: '', here: null, rtab: 'perturbations', notified: store.get('notified', {})
 };
-const saveTrajets = () => { store.set('trajets', S.trajets); store.set('active', S.active); };
+const saveFavs = () => store.set('favs3', S.favs);
+const isFav = f => S.favs.some(x => favKey(x) === favKey(f));
+function toggleFav(f) { const was = isFav(f); S.favs = was ? S.favs.filter(x => favKey(x) !== favKey(f)) : S.favs.concat([f]); saveFavs(); toast(was ? 'Retiré des favoris' : 'Ajouté aux favoris', 'ok'); render(); }
 
 function applyTheme() {
   const t = S.cfg.theme, root = document.documentElement;
@@ -1035,10 +1065,8 @@ const stName = u => (S.M.stations.get(u) || {}).name || 'Arrêt ' + u;
 const sameSt = (a, b) => { const x = S.M.stations.get(a), y = S.M.stations.get(b); return a === b || (x && y && x.name === y.name); };
 const inMin = s => { const m = Math.round(s / 60); return m <= 0 ? 'maintenant' : m < 60 ? `dans ${m} min` : `dans ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 function current() {
-  const tj = S.trajets[S.active]; if (!tj) return null;
-  const autoBack = tj.back && hourParis() >= (tj.switchAt || 13);
-  const flip = S.flip && S.flip.day === todayKey() && S.flip.i === S.active ? S.flip.back : autoBack;
-  return { tj, back: flip, auto: flip === autoBack, from: flip ? tj.b : tj.a, to: flip ? tj.a : tj.b };
+  const m = /^trajet-(\d+)-(\d+)$/.exec(location.hash.slice(1)); if (!m || !S.M) return null;
+  return { from: m[1], to: m[2] };
 }
 function departures(from, to) {
   const r = S.M.routeInfo(from, to); if (!r) return [];
@@ -1097,8 +1125,8 @@ function reliability(from, to) {
 }
 
 /* ---------- Cadre ---------- */
-const ROUTES = ['trajet', 'reseau', 'reglages', 'iphone'];
-const route = () => { const h = location.hash.slice(1); return h.startsWith('suivi-') ? 'suivi' : ROUTES.includes(h) ? h : 'trajet'; };
+const ROUTES = ['accueil', 'reseau', 'reglages', 'iphone'];
+const route = () => { const h = location.hash.slice(1); return h.startsWith('suivi-') ? 'suivi' : /^trajet-\d+-\d+$/.test(h) ? 'trajet' : ROUTES.includes(h) ? h : 'accueil'; };
 function updateTop() {
   const b = $('#srcbtn'); if (!b) return;
   if (!S.M) { b.innerHTML = '<span class="rr-time">Chargement…</span>'; return; }
@@ -1108,13 +1136,13 @@ function updateTop() {
 }
 function render() {
   const r = route();
-  $$('.nav a').forEach(a => a.setAttribute('aria-current', a.dataset.r === r || (a.dataset.r === 'reglages' && r === 'iphone') ? 'page' : 'false'));
+  $$('.nav a').forEach(a => a.setAttribute('aria-current', a.dataset.r === r || (a.dataset.r === 'reglages' && r === 'iphone') || (a.dataset.r === 'accueil' && r === 'trajet') ? 'page' : 'false'));
   updateTop();
   const main = $('#main');
   if (!S.M) { main.innerHTML = `<div class="loading"><div class="splash is-scanning">${mark(72)}<span class="rr-wordmark" style="font-size:28px">Rail<b>Radar</b></span></div><div class="bar" id="prog"><i></i></div></div>`; return; }
-  const v = { trajet: vTrajet, reseau: vReseau, reglages: vSettings, iphone: vIphone, suivi: vFollow }[r];
+  const v = { accueil: vHome, trajet: vTrajet, reseau: vReseau, reglages: vSettings, iphone: vIphone, suivi: vFollow }[r];
   main.innerHTML = `<div class="view">${v()}</div>`;
-  ({ trajet: mountTrajet, reseau: mountReseau, reglages: mountSettings, iphone: mountIphone })[r]?.();
+  ({ accueil: mountHome, trajet: mountTrajet, reseau: mountReseau, reglages: mountSettings, iphone: mountIphone })[r]?.();
 }
 const sourceNote = () => S.M.source === 'live' ? '' :
   `<p class="note">${icon('unknown', 14)}<span>Données réelles figées à ${fmtT(S.M.at / 1000)} : cette fenêtre ne peut pas lire le direct. Ouvrez <a href="https://bdaurat.github.io/railradar/">la version en ligne</a> pour le temps réel.</span></p>`;
@@ -1123,12 +1151,10 @@ const radar = () => `<svg class="radar" viewBox="0 0 300 200" preserveAspectRati
 /* ---------- Écran « Mon trajet » ---------- */
 function vTrajet() {
   const c = current();
-  if (!c) return vOnboard();
+  if (!c) return vHome();
   const v = verdict(c), now = nowS();
-  const label = c.back ? 'Retour' : 'Aller';
-  const autoLbl = c.tj.back ? (c.auto ? (c.back ? `· depuis ${c.tj.switchAt || 13} h` : `· retour à partir de ${c.tj.switchAt || 13} h`) : '· sens choisi') : '';
+  const fav = { type: 'route', a: c.from, b: c.to }, rev = { type: 'route', a: c.to, b: c.from };
   const tk = takenState();
-  const chips = S.trajets.length > 1 ? `<div class="tchips">${S.trajets.map((t, i) => `<button class="tchip" data-tj="${i}" aria-pressed="${i === S.active}">${esc(stShort(t.a))} ⇄ ${esc(stShort(t.b))}</button>`).join('')}</div>` : '';
   const board = v.list.slice(0, 6).map(d => {
     const isNext = v.firstReal && d.num === v.firstReal.num;
     const isTaken = tk && tk.num === d.num;
@@ -1140,10 +1166,11 @@ function vTrajet() {
   }).join('');
   const sits = routeSits(c, v.list);
   return `${sourceNote()}
-  <header class="route">${chips}
-    <div class="route__lbl">${label} ${autoLbl}</div>
+  <header class="route">
+    <a class="back" href="#accueil">← Mes favoris</a>
     <h1 class="route__h"><span>${esc(stName(c.from))}</span><span class="arrow">→</span><span>${esc(stName(c.to))}</span></h1>
-    <button class="swap" id="swap" aria-label="Inverser le sens">${swapIcon}<span>${c.back ? 'Voir l’aller' : 'Voir le retour'}</span></button>
+    <div class="route__ctl"><button class="swap" id="favtg" aria-pressed="${isFav(fav)}">${icon('star', 16)}<span>${isFav(fav) ? 'Dans mes favoris' : 'Ajouter aux favoris'}</span></button>
+    <a class="swap" href="#trajet-${esc(c.to)}-${esc(c.from)}">${swapIcon}<span>Sens inverse${isFav(rev) ? '' : ''}</span></a></div>
   </header>
   ${tk ? takenCard(tk) : ''}
   <section class="verdict" data-status="${tk && tk.focus ? tk.st : v.st}">${radar()}
@@ -1171,14 +1198,106 @@ function relBlock(c) {
 }
 function mountTrajet() {
   const main = $('#main');
-  const sw = $('#swap'); sw && (sw.onclick = () => { const c = current(); S.flip = { day: todayKey(), i: S.active, back: !c.back }; store.set('flip', S.flip); render(); });
+  const fb = $('#favtg'); fb && (fb.onclick = () => { const c = current(); toggleFav({ type: 'route', a: c.from, b: c.to }); });
   main.addEventListener('click', e => {
-    const t = e.target.closest('[data-tj]'); if (t) { S.active = +t.dataset.tj; S.flip = null; store.set('flip', null); saveTrajets(); render(); return; }
     const d = e.target.closest('[data-dep]'); if (d) return openTrain(d.dataset.dep, true);
     const s = e.target.closest('[data-sit]'); if (s) return openSit(s.dataset.sit);
     const k = e.target.closest('[data-taken]'); if (k) { if (k.dataset.taken === 'stop') { S.taken = null; store.set('taken', null); render(); toast('Suivi arrêté', 'ok'); } else if (k.dataset.taken === 'share') shareTrip(S.taken); else openTrain(S.taken.num, true); }
   });
-  const ob = $('#obgo'); ob && mountOnboard();
+}
+
+/* ---------- Accueil : mes favoris ---------- */
+function resolveFav(f) {
+  const M = S.M; if (!M) return null;
+  if (f.type === 'route') {
+    if (!M.stations.get(f.a) || !M.stations.get(f.b)) return null;
+    const v = verdict({ from: f.a, to: f.b }), x = v.first, r = v.firstReal, late = x ? Math.max(x.dDelay, x.aDelay) : 0;
+    let note, chip;
+    if (!x) { note = 'Aucun train direct dans les 6 prochaines heures'; chip = '—'; }
+    else if (x.canceled) { note = `Le ${fmtT(x.depSch)} est supprimé${r ? ` · plan B ${fmtT(r.dep)}, arr. ${fmtT(r.arr)}` : ''}`; chip = 'Supprimé'; }
+    else if (late >= 300) { note = `Le ${fmtT(x.depSch)} part à ${fmtT(x.dep)} · arr. ${fmtT(x.arr)}`; chip = `+${mins(late)} min`; }
+    else { note = `Prochain ${fmtT(x.dep)}, ${inMin(x.dep - nowS())} · arr. ${fmtT(x.arr)}`; chip = 'À l’heure'; }
+    return { f, kind: 'Trajet', name: `${stName(f.a)} → ${stName(f.b)}`, status: v.st, note, chip, v, href: `#trajet-${f.a}-${f.b}` };
+  }
+  if (f.type === 'station') {
+    const s = M.stationInfo(f.id); if (!s) return null;
+    const note = s.canceled ? `${s.canceled} suppression${s.canceled > 1 ? 's' : ''} · ${s.delayed} en retard` : s.delayed ? `${s.delayed} train${s.delayed > 1 ? 's' : ''} en retard sur ${s.calls.length}` : s.calls.length ? `${s.calls.length} passages dans les 3 h, à l’heure` : 'Aucun passage dans les 3 h';
+    return { f, kind: 'Gare', name: s.name, status: s.calls.length ? s.status : 'unknown', note, chip: s.canceled ? 'Suppr.' : s.delayed ? 'Retards' : s.calls.length ? 'À l’heure' : '—' };
+  }
+  const t = (M.byNum.get(f.id) || [])[0];
+  if (!t) return { f, kind: 'Train ' + f.id, name: 'Train ' + f.id, status: 'unknown', note: 'Ne circule pas dans le flux du jour', chip: '—' };
+  return { f, kind: `${t.kind} ${t.num}`, name: `${t.origin} → ${t.dest}`, status: t.canceled ? 'major' : t.status, note: t.canceled ? 'Supprimé aujourd’hui' : t.delayNow >= 60 ? `Retard actuel ${mins(t.delayNow)} min` : 'À l’heure', chip: t.canceled ? 'Supprimé' : t.delayNow >= 60 ? `+${mins(t.delayNow)} min` : 'À l’heure' };
+}
+const dayLabel = () => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(new Date(nowMs()));
+function vHome() {
+  if (!S.favs.length) return vOnboard();
+  const rows = S.favs.map((f, i) => Object.assign(resolveFav(f) || { f, kind: '', name: 'Favori introuvable', status: 'unknown', note: '', chip: '—' }, { i }));
+  // Une grande gare a presque toujours un retard quelque part : le verdict du jour ne regarde que vos trajets et vos trains.
+  const hit = rows.filter(r => r.f.type !== 'station' && (r.status === 'delay' || r.status === 'major')).sort((a, b) => STATUS_RANK[b.status] - STATUS_RANK[a.status]);
+  const tk = takenState();
+  let st, big, sub;
+  if (tk && tk.focus && !tk.missing) { st = tk.st; big = tk.big; sub = tk.sub; }
+  else if (!hit.length) { st = 'ok'; big = 'Tout roule.'; sub = `Rien à signaler sur ${rows.length > 1 ? `vos ${rows.length} favoris` : 'votre favori'}.`; }
+  else {
+    const t = hit[0], more = hit.length > 1 ? ` Et ${hit.length - 1} autre${hit.length > 2 ? 's' : ''} favori${hit.length > 2 ? 's' : ''} perturbé${hit.length > 2 ? 's' : ''}.` : '';
+    st = t.status; big = t.f.type === 'route' && t.v.first ? esc(t.v.big) : `${esc(t.kind)} : ${esc(t.chip.toLowerCase())}.`;
+    sub = (t.f.type === 'route' && t.v.first ? `${esc(t.name)}. ${esc(t.v.sub)}` : `${esc(t.name)} · ${esc(t.note)}`) + more;
+  }
+  const single = S.favs.filter(f => f.type === 'route');
+  const suggestBack = single.length === 1 && !isFav({ type: 'route', a: single[0].b, b: single[0].a }) ? single[0] : null;
+  return `${sourceNote()}
+  <p class="home__date">${esc(dayLabel())}</p>
+  ${tk ? takenCard(tk) : ''}
+  <section class="verdict" data-status="${st}">${radar()}<p class="verdict__big">${big}</p><p class="verdict__sub">${sub}</p></section>
+  <section class="block"><div class="block__h"><h2>Mes favoris</h2><span class="rr-time">${S.M.source === 'live' ? 'mis à jour ' + fmtT(S.M.at / 1000) : ''}</span></div>
+    <div class="favs">${rows.map(r => `<${r.href ? `a href="${r.href}"` : 'button'} class="fav" data-status="${r.status}" data-fav="${r.i}">
+      <span class="fav__k">${esc(r.kind)}</span><span class="fav__n">${esc(r.name)}</span><span class="fav__note">${esc(r.note)}</span>
+      <span class="fav__s">${esc(r.chip)}</span></${r.href ? 'a' : 'button'}>`).join('')}</div>
+    ${suggestBack ? `<button class="addback" data-addback>+ Ajouter le retour ${esc(stName(suggestBack.b))} → ${esc(stName(suggestBack.a))}</button>` : ''}
+    <button class="rr-btn" id="add" style="margin-top:14px">Ajouter un favori</button>
+    <p class="hint">Un retour se crée comme un trajet : vous pouvez en avoir plusieurs, vers des gares différentes.</p></section>`;
+}
+function mountHome() {
+  const m = $('#main'); if ($('#obgo')) return mountOnboard();
+  const add = $('#add'); add && (add.onclick = openAdd);
+  m.addEventListener('click', e => {
+    const ab = e.target.closest('[data-addback]'); if (ab) { const r = S.favs.find(f => f.type === 'route'); toggleFav({ type: 'route', a: r.b, b: r.a }); return; }
+    const k = e.target.closest('[data-taken]'); if (k) { if (k.dataset.taken === 'stop') { S.taken = null; store.set('taken', null); render(); toast('Suivi arrêté', 'ok'); } else if (k.dataset.taken === 'share') shareTrip(S.taken); else openTrain(S.taken.num, true); return; }
+    const b = e.target.closest('button[data-fav]'); if (!b) return;
+    const f = S.favs[+b.dataset.fav]; if (f.type === 'station') openStation(f.id); else if (f.type === 'train') { if (S.M.byNum.get(f.id)) openTrain(f.id); else toast('Ce train ne circule pas dans le flux du jour', 'unknown'); }
+  });
+}
+function openAdd() {
+  sheet(`${sheetHead('Ajouter un favori', 'Recherche', null)}
+    <div class="rr-seg" id="addseg" style="margin:12px 0"><span class="rr-thumb"></span><button aria-pressed="true" data-k="route">Trajet</button><button aria-pressed="false" data-k="station">Gare</button><button aria-pressed="false" data-k="train">Train</button></div>
+    <div id="addbody"></div>`);
+  wireSheet(null);
+  let kind = 'route', a = null;
+  const seg = $('#addseg'), th = $('.rr-thumb', seg);
+  const move = b => { th.style.left = b.offsetLeft + 'px'; th.style.width = b.offsetWidth + 'px'; };
+  const body = () => {
+    const ph = kind === 'train' ? 'Numéro de train (ex. 6194)' : kind === 'route' ? (a ? `Gare d’arrivée` : 'Gare de départ') : 'Nom de la gare';
+    $('#addbody').innerHTML = `${a && kind === 'route' ? `<p class="muted" style="margin:0 0 8px">Départ : <b>${esc(a.name)}</b></p>` : ''}<label class="field"><span class="faint">${icon('search')}</span><input id="addq" placeholder="${esc(ph)}" autocomplete="off" inputmode="${kind === 'train' ? 'numeric' : 'text'}"></label><div class="list" id="addres" style="margin-top:6px"></div>`;
+    const inp = $('#addq'), res = $('#addres');
+    inp.oninput = () => {
+      const q = inp.value.trim();
+      if (kind === 'train') {
+        const nums = q ? Array.from(S.M.byNum.keys()).filter(n => n.startsWith(q)).slice(0, 10) : [];
+        res.innerHTML = nums.map(n => { const t = S.M.byNum.get(n)[0]; return `<button class="item" data-pick="${esc(n)}"><span class="item__t"><span class="rr-line">${esc(t.kind)} ${esc(n)}</span></span><span class="item__m">${esc(t.origin)} → ${esc(t.dest)}</span></button>`; }).join('') || (q ? `<button class="item" data-pick="${esc(q)}"><span class="item__t">Suivre le train ${esc(q)}</span><span class="item__m">Absent du flux du jour, il sera suivi dès qu’il circule.</span></button>` : '');
+      } else res.innerHTML = S.M.searchStations(q, 8).map(s => `<button class="item" data-pick="${esc(s.uic)}"><span class="item__t">${esc(s.name)}</span></button>`).join('');
+    };
+    res.onclick = e => {
+      const b = e.target.closest('[data-pick]'); if (!b) return; const v = b.dataset.pick;
+      if (kind === 'train') addF({ type: 'train', id: v });
+      else if (kind === 'station') addF({ type: 'station', id: v });
+      else if (!a) { a = S.M.stations.get(v); body(); $('#addq').focus(); }
+      else addF({ type: 'route', a: a.uic, b: v });
+    };
+    inp.focus();
+  };
+  const addF = f => { if (!isFav(f)) { S.favs.push(f); saveFavs(); } closeSheet(); toast('Ajouté aux favoris', 'ok'); render(); };
+  seg.onclick = e => { const b = e.target.closest('button'); if (!b) return; kind = b.dataset.k; a = null; $$('button', seg).forEach(x => x.setAttribute('aria-pressed', x === b)); move(b); body(); };
+  requestAnimationFrame(() => move($('[aria-pressed="true"]', seg))); body();
 }
 
 /* ---------- Mon train (suivi, alerte départ, G30, plan B) ---------- */
@@ -1230,27 +1349,35 @@ function takeTrain(num) {
 }
 
 /* ---------- Alertes silencieuses : seulement si ça change le départ ---------- */
-function decisionKey() {
-  const c = current(); if (!c) return null;
+/* Une « décision » par trajet favori (prochain départ des 3 h) + le train suivi.
+   Mode « si ça change » : on ne prévient que d'un nouveau problème ou d'un retour à la normale. */
+function decisions() {
+  const out = [];
   const tk = takenState();
-  if (tk && !tk.missing && tk.phase === 'before') return { key: `t:${tk.num}:${tk.canceled ? 'X' : Math.floor(tk.A.delay / 300)}`, msg: tk.canceled ? `Votre ${fmtT(tk.depSch)} est supprimé.` : tk.A.delay >= 300 ? `Votre ${fmtT(tk.depSch)} part avec ${mins(tk.A.delay)} min de retard (${fmtT(tk.depEst)}).` : `Votre ${fmtT(tk.depSch)} est de nouveau à l’heure.`, bad: tk.canceled || tk.A.delay >= 300 };
-  const v = verdict(c); const f = v.first; if (!f || f.dep - nowS() > 3 * 3600) return null;
-  return { key: `n:${f.num}:${f.canceled ? 'X' : Math.floor(Math.max(f.dDelay, f.aDelay) / 300)}`, msg: v.big.replace(/\.$/, '') + '. ' + v.sub, bad: v.st !== 'ok' };
+  if (tk && !tk.missing && tk.phase === 'before') out.push({ id: 'taken', key: `${tk.num}:${tk.canceled ? 'X' : Math.floor(tk.A.delay / 300)}`, bad: tk.canceled || tk.A.delay >= 300, msg: tk.canceled ? `Votre ${fmtT(tk.depSch)} est supprimé.` : tk.A.delay >= 300 ? `Votre ${fmtT(tk.depSch)} part avec ${mins(tk.A.delay)} min de retard (${fmtT(tk.depEst)}).` : `Votre ${fmtT(tk.depSch)} est de nouveau à l’heure.` });
+  for (const f of S.favs) {
+    if (f.type !== 'route') continue;
+    const v = verdict({ from: f.a, to: f.b }), x = v.first; if (!x || x.depSch - nowS() > 3 * 3600) continue;
+    out.push({ id: favKey(f), key: `${x.num}:${x.canceled ? 'X' : Math.floor(Math.max(x.dDelay, x.aDelay) / 300)}`, bad: v.st !== 'ok', msg: `${stName(f.a)} → ${stName(f.b)} : ${v.big.replace(/\.$/, '')}. ${v.sub}` });
+  }
+  return out;
 }
 function smartAlert(first) {
   if (S.cfg.alerts === 'off') return;
-  const d = decisionKey(); if (!d) return;
-  const prev = S.notified.decision; S.notified.decision = d.key; store.set('notified', S.notified);
-  if (first || prev === d.key) return;
-  const prevBad = prev && /:(X|[1-9]\d*)$/.test(prev);
-  // Mode « seulement si ça change mon départ » : on prévient d'un nouveau problème, ou du retour à la normale après un problème.
-  if (!d.bad && !(prevBad || S.cfg.alerts === 'all')) return;
-  toast(d.msg, d.bad ? 'delay' : 'ok');
-  try { if (S.M.source === 'live' && 'Notification' in window && Notification.permission === 'granted') new Notification('RailRadar', { body: d.msg, tag: 'decision' }); } catch (e) {}
+  const prevAll = S.notified.dec || {}, next = {};
+  for (const d of decisions()) {
+    next[d.id] = { key: d.key, bad: d.bad };
+    const prev = prevAll[d.id];
+    if (first || !prev || prev.key === d.key) continue;
+    if (!d.bad && !(prev.bad || S.cfg.alerts === 'all')) continue;
+    toast(d.msg, d.bad ? 'delay' : 'ok');
+    try { if (S.M.source === 'live' && 'Notification' in window && Notification.permission === 'granted') new Notification('RailRadar', { body: d.msg, tag: d.id }); } catch (e) {}
+  }
+  S.notified.dec = next; store.set('notified', S.notified);
 }
 function departureCheck() {
   const tk = takenState(); if (!tk || tk.missing || tk.phase !== 'before') return;
-  const big = $('.verdict__big'); if (big && route() === 'trajet') { const l = tk.leave - tk.now; big.textContent = l <= 0 ? 'Partez maintenant.' : `Partez ${inMin(l)}.`; }
+  const big = $('.verdict__big'); if (big && route() === 'accueil') { const l = tk.leave - tk.now; big.textContent = l <= 0 ? 'Partez maintenant.' : `Partez ${inMin(l)}.`; }
   const key = 'leave:' + tk.num + ':' + todayKey();
   if (tk.leave - tk.now <= 0 && !S.notified[key] && S.cfg.alerts !== 'off') {
     S.notified[key] = Date.now(); store.set('notified', S.notified);
@@ -1267,11 +1394,11 @@ function vOnboard() {
   return `${sourceNote()}<section class="onboard">${radar()}
     <p class="rr-overline">Bienvenue</p>
     <h1 class="onboard__h">Quel train prenez-vous souvent&nbsp;?</h1>
-    <p class="lead">Indiquez votre trajet. RailRadar vous dit chaque jour s’il roule, quand partir, et quoi faire si ça coince. Le retour s’affiche tout seul l’après-midi.</p>
+    <p class="lead">Indiquez votre trajet. RailRadar vous dit chaque jour s’il roule, quand partir, et quoi faire si ça coince.</p>
     <div class="obf"><label class="field"><span class="obf__k">De</span><input id="oba" placeholder="Gare de départ" autocomplete="off" value="${esc(ob.a ? ob.a.name : '')}"></label><div class="list sug" id="sga"></div>
     <label class="field"><span class="obf__k">À</span><input id="obb" placeholder="Gare d’arrivée" autocomplete="off" value="${esc(ob.b ? ob.b.name : '')}"></label><div class="list sug" id="sgb"></div></div>
     <button class="rr-btn rr-btn--primary big" id="obgo" ${ob.a && ob.b ? '' : 'disabled'}>C’est mon trajet</button>
-    <p class="hint">Vous pourrez en ajouter d’autres dans Réglages.</p></section>`;
+    <p class="hint">Ensuite, ajoutez vos retours, d’autres trajets, des gares ou des trains précis.</p></section>`;
 }
 function mountOnboard() {
   const wire = (k, inp, sug) => {
@@ -1279,7 +1406,7 @@ function mountOnboard() {
     sug.onclick = e => { const b = e.target.closest('[data-u]'); if (!b) return; ob[k] = S.M.stations.get(b.dataset.u); inp.value = ob[k].name; sug.innerHTML = ''; $('#obgo').disabled = !(ob.a && ob.b); if (k === 'a' && !ob.b) $('#obb').focus(); };
   };
   wire('a', $('#oba'), $('#sga')); wire('b', $('#obb'), $('#sgb'));
-  $('#obgo').onclick = () => { if (!ob.a || !ob.b) return; S.trajets.push({ a: ob.a.uic, b: ob.b.uic, back: true, switchAt: 13 }); S.active = S.trajets.length - 1; ob = { a: null, b: null }; saveTrajets(); render(); };
+  $('#obgo').onclick = () => { if (!ob.a || !ob.b) return; S.favs.push({ type: 'route', a: ob.a.uic, b: ob.b.uic }); ob = { a: null, b: null }; saveFavs(); render(); };
 }
 
 /* ---------- Fiche train ---------- */
@@ -1296,13 +1423,13 @@ function openTrain(num, fromBoard) {
   }).join('');
   const onRoute = c && t.stops.some(s => sameSt(s.uic, c.from)) && t.stops.some(s => sameSt(s.uic, c.to));
   const taken = S.taken && S.taken.num === num;
-  sheet(`${sheetHead(`${t.origin} → ${t.dest}`, `${t.kind} ${t.num}`, null)}
+  sheet(`${sheetHead(`${t.origin} → ${t.dest}`, `${t.kind} ${t.num}`, { type: 'train', id: num })}
     <div class="tags">${pill(t.canceled ? 'major' : t.status, t.canceled ? 'Supprimé' : t.delayNow >= 300 ? 'Retard ' + mins(t.delayNow) + ' min' : 'À l’heure')}</div>
     ${onRoute && !t.canceled ? (taken ? `<p class="muted">Vous suivez ce train.</p>` : `<button class="rr-btn rr-btn--primary big" id="take" style="margin:12px 0">Je prends ce train</button><p class="hint" style="margin-top:0">On vous dira quand partir (${S.cfg.walk} min pour rejoindre la gare), on vous préviendra s’il change, et vous pourrez partager son suivi.</p>`) : ''}
     ${t.sits.length ? `<div class="msgs" style="margin:12px 0">${t.sits.map(s => `<button class="msg" data-status="${s.status}" data-sit="${esc(s.id)}"><span class="msg__i">${icon(s.status)}</span><span>${esc(s.title)}</span></button>`).join('')}</div>` : ''}
     <ol class="timeline">${items}</ol>
     <p class="hint">Horaires estimés en temps réel, retard inclus. Heure de Paris.</p>`);
-  wireSheet(null);
+  wireSheet({ type: 'train', id: num });
   const tb = $('#take'); tb && (tb.onclick = () => takeTrain(num));
 }
 
@@ -1356,11 +1483,10 @@ function bindItems(root) {
 function vSettings() {
   const c = S.cfg, perm = 'Notification' in window ? Notification.permission : 'indisponible';
   const seg = (k, opts, v) => `<div class="rr-seg" data-seg="${k}"><span class="rr-thumb"></span>${opts.map(([val, l]) => `<button aria-pressed="${String(v) === String(val)}" data-v="${val}">${l}</button>`).join('')}</div>`;
-  const tj = S.trajets.map((t, i) => `<div class="tjrow"><div><b>${esc(stName(t.a))} ⇄ ${esc(stName(t.b))}</b><small>${t.back ? `Retour affiché à partir de` : 'Toujours dans ce sens'}</small></div>
-    <div class="tjrow__ctl">${t.back ? `<select class="sel" data-sw="${i}" aria-label="Heure du retour">${[10, 11, 12, 13, 14, 15, 16, 17, 18].map(h => `<option value="${h}"${h === (t.switchAt || 13) ? ' selected' : ''}>${h} h</option>`).join('')}</select>` : ''}
-    <button class="rr-iconbtn" data-back="${i}" aria-label="Retour automatique" aria-pressed="${!!t.back}" title="Retour automatique">${swapIcon}</button><button class="rr-iconbtn" data-del="${i}" aria-label="Supprimer">${icon('close')}</button></div></div>`).join('');
+  const tj = S.favs.map((f, i) => { const r = resolveFav(f); return `<div class="tjrow"><div><small class="kindl">${esc(r ? r.kind : '')}</small><b>${esc(r ? r.name : favKey(f))}</b></div>
+    <div class="tjrow__ctl">${i ? `<button class="rr-iconbtn" data-up="${i}" aria-label="Monter">↑</button>` : ''}<button class="rr-iconbtn" data-del="${i}" aria-label="Supprimer">${icon('close')}</button></div></div>`; }).join('');
   return `<h1 class="page__h">Réglages</h1>
-  <section class="block"><div class="block__h"><h2>Mes trajets</h2></div>${tj || '<p class="muted">Aucun trajet.</p>'}<button class="rr-btn" id="addtj" style="margin-top:12px">Ajouter un trajet</button></section>
+  <section class="block"><div class="block__h"><h2>Mes favoris</h2></div>${tj || '<p class="muted">Aucun favori.</p>'}<button class="rr-btn" id="addtj" style="margin-top:12px">Ajouter un favori</button></section>
   <section class="block"><div class="block__h"><h2>Alertes</h2></div>
     <div class="setrow"><div>Quand me prévenir<small>${c.alerts === 'smart' ? 'Seulement si votre prochain train ou le train suivi change : retard, suppression, retour à la normale.' : c.alerts === 'all' ? 'À chaque changement sur votre trajet.' : 'Jamais.'}</small></div>${seg('alerts', [['smart', 'Si ça change'], ['all', 'Tout'], ['off', 'Jamais']], c.alerts)}</div>
     <div class="setrow"><div>Temps pour rejoindre la gare<small>Pour « Partez maintenant ».</small></div>${seg('walk', [[5, '5'], [10, '10'], [15, '15'], [20, '20'], [30, '30 min']], c.walk)}</div>
@@ -1378,11 +1504,10 @@ function mountSettings() {
       const k = seg.dataset.seg, v = b.dataset.v; S.cfg[k] = (k === 'theme' || k === 'alerts') ? v : +v; store.set('cfg', S.cfg); if (k === 'theme') applyTheme(); if (k === 'alerts') render(); };
   });
   const m = $('#main');
-  m.onchange = e => { const s = e.target.closest('[data-sw]'); if (s) { S.trajets[+s.dataset.sw].switchAt = +s.value; saveTrajets(); } };
   m.onclick = e => {
-    const b = e.target.closest('[data-back]'); if (b) { const t = S.trajets[+b.dataset.back]; t.back = !t.back; saveTrajets(); render(); return; }
-    const d = e.target.closest('[data-del]'); if (d) { S.trajets.splice(+d.dataset.del, 1); S.active = 0; saveTrajets(); render(); return; }
-    if (e.target.closest('#addtj')) { ob = { a: null, b: null }; S.active = S.trajets.length; location.hash = 'trajet'; }
+    const u = e.target.closest('[data-up]'); if (u) { const i = +u.dataset.up; [S.favs[i - 1], S.favs[i]] = [S.favs[i], S.favs[i - 1]]; saveFavs(); render(); return; }
+    const d = e.target.closest('[data-del]'); if (d) { S.favs.splice(+d.dataset.del, 1); saveFavs(); render(); return; }
+    if (e.target.closest('#addtj')) openAdd();
   };
   const p = $('#perm'); p && (p.onclick = async () => { try { await Notification.requestPermission(); } catch (e) {} render(); });
 }
@@ -1405,7 +1530,7 @@ function vFollow() {
     <section class="verdict" data-status="${st.status}">${radar()}<p class="verdict__big">${big}</p><p class="verdict__sub">${st.canceled ? '' : B.delay >= 60 ? `${mins(B.delay)} min de retard à l’arrivée.` : 'À l’heure.'}</p>
       <div class="taken__bar" style="margin-top:14px"><i style="width:${Math.round(st.progress * 100)}%"></i></div></section>
     <section class="block"><div class="block__h"><h2>Arrêts</h2></div><ol class="timeline">${stops}</ol>
-    <p class="hint">Mis à jour automatiquement à partir du flux temps réel SNCF. RailRadar est un outil indépendant.</p><a class="rr-btn" href="#trajet" style="text-decoration:none">Découvrir RailRadar</a></section>`;
+    <p class="hint">Mis à jour automatiquement à partir du flux temps réel SNCF. RailRadar est un outil indépendant.</p><a class="rr-btn" href="#accueil" style="text-decoration:none">Découvrir RailRadar</a></section>`;
 }
 
 /* ---------- Fiches (bottom sheet) ---------- */
@@ -1423,11 +1548,13 @@ function closeSheet() {
   setTimeout(() => { if (sh.dataset.open !== 'true') { sc.hidden = true; sh.hidden = true; } }, 450);
 }
 const sheetHead = (title, sub, fav) => `<div class="sheet__head"><div style="flex:1"><div class="rr-overline" style="margin-bottom:4px">${esc(sub)}</div><h3>${esc(title)}</h3></div>
+  ${fav ? `<button class="rr-iconbtn" data-favtoggle aria-label="Favori" aria-pressed="${isFav(fav)}" style="width:44px;height:44px">${icon('star', 20)}</button>` : ''}
   <button class="rr-iconbtn" data-close aria-label="Fermer" style="width:44px;height:44px">${icon('close', 20)}</button></div>`;
 function wireSheet(fav) {
   const sh = $('#sheet');
   sh.onclick = e => {
     if (e.target.closest('[data-close]')) return closeSheet();
+    if (fav && e.target.closest('[data-favtoggle]')) { toggleFav(fav); const t = $('[data-favtoggle]', sh); t && t.setAttribute('aria-pressed', isFav(fav)); return; }
     const b = e.target.closest('[data-train],[data-station],[data-sit]'); if (!b) return;
     if (b.dataset.train) openTrain(b.dataset.train); else if (b.dataset.station) openStation(b.dataset.station); else openSit(b.dataset.sit);
   };
@@ -1441,14 +1568,14 @@ function openStation(uic) {
       <span class="rr-time" style="color:var(--ink);font-size:14px;width:44px">${fmtT(dep - (c.stop.delay || 0))}</span>
       <span class="item__t"><span class="rr-line">${esc(t.kind)} ${esc(t.num)}</span>${last ? 'Arrivée de ' + esc(t.origin) : esc(t.dest)}</span>
       <span class="item__r"><span class="delay">${t.canceled ? 'Supprimé' : c.stop.skipped ? 'Non desservi' : delayTxt(c.stop.delay)}</span></span>
-      <span class="item__m">${c.stop.delay >= 60 ? 'Prévu ' + fmtT(dep) : ''}</span></button>`;
+      <span class="item__m">${c.stop.delay >= 60 ? 'Estimé ' + fmtT(dep) : ''}</span></button>`;
   }).join('');
-  sheet(`${sheetHead(s.name, 'Gare', null)}
+  sheet(`${sheetHead(s.name, 'Gare', { type: 'station', id: uic })}
     <div class="tags">${pill(s.status)}<span class="rr-data rr-data--confirmed">${S.M.source === 'live' ? 'Direct' : 'Instantané'} · ${fmtT(S.M.at / 1000)}</span></div>
     <dl class="kv"><dt>Passages (3 h)</dt><dd>${s.calls.length}</dd><dt>En retard</dt><dd>${s.delayed}</dd><dt>Supprimés / non desservis</dt><dd>${s.canceled}</dd></dl>
     ${s.sits.length ? `<h2 style="margin-top:12px">Messages</h2><div class="list">${s.sits.map(sitItem).join('')}</div>` : ''}
     <h2 style="margin-top:16px">Départs et passages</h2><div class="list">${rows || '<div class="empty">Aucun train dans le flux pour les 3 prochaines heures. Le flux temps réel ne couvre que les trains ayant une information du jour.</div>'}</div>`);
-  wireSheet(null);
+  wireSheet({ type: 'station', id: uic });
 }
 
 function openSit(id) {
@@ -1565,20 +1692,20 @@ function toast(msg, st) {
 
 
 let widgetCode = '';
-const favParam = () => S.trajets.map(t => `${stName(t.a)} > ${stName(t.b)}${t.back ? ' | ' + (t.switchAt || 13) : ''}`)[S.active] || 'Lyon Part Dieu > Grenoble | 13';
+const favParam = () => S.favs.slice(0, 6).map(f => f.type === 'route' ? `${stName(f.a)} > ${stName(f.b)}` : f.type === 'station' ? stName(f.id) : f.id).join('; ') || 'Lyon Part Dieu > Grenoble; Grenoble > Lyon Part Dieu';
 function vIphone() {
   const step = (n, t, body) => `<li class="step"><span class="step__n">${n}</span><div><b>${t}</b><div class="muted" style="font-size:14px;margin-top:2px">${body}</div></div></li>`;
-  return `<h1 class="page__h">Widget iPhone</h1><p class="lead">Votre trajet sur l’écran d’accueil. Quand tout roule, il affiche le prochain départ. Si votre train est supprimé ou très en retard, il passe en couleur et vous donne le plan B. Il passe par l’app gratuite Scriptable.</p>
+  return `<h1 class="page__h">Widget iPhone</h1><p class="lead">Vos favoris sur l’écran d’accueil, avec le même bandeau que l’app : « Tout roule » quand tout va bien, sinon le problème et le plan B. Il passe par l’app gratuite Scriptable.</p>
   <div class="grid2"><section class="panel"><ol class="steps">
     ${step(1, 'Installer Scriptable', 'Gratuite sur l’App Store. <a href="https://apps.apple.com/app/scriptable/id1405459188">Ouvrir l’App Store</a>')}
     ${step(2, 'Copier le script', `<button class="rr-btn rr-btn--primary" id="copyscript" style="margin-top:8px" disabled>Copier le script RailRadar</button>`)}
     ${step(3, 'Le coller dans Scriptable', 'Ouvrez Scriptable, touchez <b>+</b> en haut à droite, collez, puis touchez le titre pour le renommer « RailRadar ». Touchez ▶︎ pour vérifier.')}
     ${step(4, 'Ajouter le widget', 'Appui long sur l’écran d’accueil, <b>+</b> en haut à gauche, cherchez Scriptable, choisissez une taille, puis <b>Ajouter le widget</b>.')}
-    ${step(5, 'Le relier à votre trajet', `Appui long sur le widget, <b>Modifier le widget</b> : Script = RailRadar, et dans <b>Parameter</b> collez :<div class="param" id="param">${esc(favParam())}</div><button class="rr-btn" id="copyparam">Copier le paramètre</button>`)}
+    ${step(5, 'Le relier à vos favoris', `Appui long sur le widget, <b>Modifier le widget</b> : Script = RailRadar, et dans <b>Parameter</b> collez :<div class="param" id="param">${esc(favParam())}</div><button class="rr-btn" id="copyparam">Copier le paramètre</button>`)}
   </ol></section>
   <section><div class="panel"><div class="rr-overline">Format du paramètre</div>
-    <dl class="kv"><dt>Trajet</dt><dd>Lyon Part Dieu &gt; Grenoble</dd><dt>Avec retour</dt><dd>Lyon Part Dieu &gt; Grenoble | 13<br><span class="faint">le retour s’affiche à partir de 13 h</span></dd></dl>
-    <p class="faint" style="font-size:13px;margin:0">Le paramètre proposé reprend votre trajet actif, avec son heure de retour. iOS actualise les widgets environ toutes les 5 à 15 minutes. Toucher le widget ouvre RailRadar.</p></div>
+    <dl class="kv"><dt>Trajet</dt><dd>Givors &gt; Lyon Part Dieu</dd><dt>Retour</dt><dd>Lyon Part Dieu &gt; Givors<br><span class="faint">un trajet de plus, dans l’autre sens</span></dd><dt>Gare</dt><dd>Lyon Part Dieu</dd><dt>Train</dt><dd>6194</dd><dt>Plusieurs</dt><dd>séparés par « ; »</dd></dl>
+    <p class="faint" style="font-size:13px;margin:0">Le paramètre proposé reprend vos favoris. Le widget met en avant le trajet qui pose problème, sinon le premier de la liste. iOS actualise les widgets environ toutes les 5 à 15 minutes. Toucher le widget ouvre RailRadar.</p></div>
   </section></div>`;
 }
 function mountIphone() {
@@ -1597,7 +1724,7 @@ function schedule() { clearInterval(timer); timer = setInterval(() => { if (!S.l
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.M && S.M.source === 'live' && Date.now() - S.M.at > 90000) load(false); });
 async function boot() {
   applyTheme();
-  $('#nav').innerHTML = [['trajet', 'Mon trajet'], ['reseau', 'Réseau'], ['reglages', 'Réglages']].map(([r, l]) => `<a href="#${r}" data-r="${r}">${navIcon(r)}<span>${l}</span></a>`).join('');
+  $('#nav').innerHTML = [['accueil', 'Favoris'], ['reseau', 'Réseau'], ['reglages', 'Réglages']].map(([r, l]) => `<a href="#${r}" data-r="${r}">${navIcon(r === 'accueil' ? 'trajet' : r)}<span>${l}</span></a>`).join('');
   $('#brand').innerHTML = mark(28) + '<span class="rr-wordmark">Rail<b>Radar</b></span>';
   $('#refresh').innerHTML = icon('refresh', 18); $('#refresh').onclick = () => load(true);
   $('#scrim').onclick = closeSheet;
