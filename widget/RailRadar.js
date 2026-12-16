@@ -80,7 +80,7 @@ function decodeTU(u8, keep) {
 /* ---------- Favoris ---------- */
 function parseFavs(param, stations) {
   const byKey = new Map(); // nom normalisé -> { name, uics:Set }
-  for (const s of stations) { const k = norm(s[1]); if (!byKey.has(k)) byKey.set(k, { name: s[1], uics: new Set(), big: 0 }); const v = byKey.get(k); v.uics.add(s[0]); if (/A/.test(s[4] || '')) v.big = 1; }
+  for (const s of stations) { const k = norm(s[1]); if (!byKey.has(k)) byKey.set(k, { name: s[1], uics: new Set(), big: 0, lat: s[2], lon: s[3] }); const v = byKey.get(k); v.uics.add(s[0]); if (/A/.test(s[4] || '')) v.big = 1; }
   const best = list => list.sort((x, y) => y.big - x.big || x.name.length - y.name.length)[0] || null;
   const find = q => { const k = norm(q); if (!k) return null; if (byKey.has(k)) return byKey.get(k); const all = Array.from(byKey.entries()); return best(all.filter(e => e[0].startsWith(k)).map(e => e[1])) || best(all.filter(e => e[0].includes(k)).map(e => e[1])); };
   return param.split(/[;\n]/).map(x => x.split('|')[0].trim()).filter(Boolean).slice(0, 8).map(raw => {
@@ -110,24 +110,38 @@ function departures(trips, from, to, now) {
 function verdict(list, now) {
   const real = list.filter(d => !d.canceled), first = list[0], firstReal = real[0];
   if (!first) return { st: 'unknown', big: 'Aucun train à l’horizon.', sub: 'Pas de train direct dans les 6 h.', short: 'Aucun train direct' };
-  if (first.canceled) return { st: 'major', big: `Le ${hhmm(first.depSch)} est supprimé.`, sub: firstReal ? `Prochain départ réel : ${hhmm(firstReal.dep)}, ${inMin(firstReal.dep - now)}, arrivée ${hhmm(firstReal.arr)}.` : 'Aucun autre train direct dans les prochaines heures.', short: firstReal ? `${hhmm(first.depSch)} supprimé · plan B ${hhmm(firstReal.dep)}` : `${hhmm(first.depSch)} supprimé`, tiny: `${hhmm(first.depSch)} supprimé.`, tinySub: firstReal ? `Plan B : ${hhmm(firstReal.dep)}, arrivée ${hhmm(firstReal.arr)}` : 'Pas d’autre train direct' };
+  if (first.canceled) return { st: 'major', big: `Le ${hhmm(first.depSch)} est supprimé.`, sub: firstReal ? `Prochain départ réel : ${hhmm(firstReal.dep)}${firstReal.v ? ' voie ' + firstReal.v : ''}, ${inMin(firstReal.dep - now)}, arrivée ${hhmm(firstReal.arr)}.` : 'Aucun autre train direct dans les prochaines heures.', short: firstReal ? `${hhmm(first.depSch)} supprimé · plan B ${hhmm(firstReal.dep)}` : `${hhmm(first.depSch)} supprimé`, tiny: `${hhmm(first.depSch)} supprimé.`, tinySub: firstReal ? `Plan B : ${hhmm(firstReal.dep)}${firstReal.v ? ' voie ' + firstReal.v : ''}, arrivée ${hhmm(firstReal.arr)}` : 'Pas d’autre train direct' };
   const late = Math.max(first.dDelay, first.aDelay);
   if (late >= 300) {
     const fastest = real.slice(0, 4).sort((x, y) => x.arr - y.arr)[0];
     const alt = fastest && fastest.num !== first.num && fastest.arr < first.arr ? ` Le ${hhmm(fastest.depSch)} arrive avant, à ${hhmm(fastest.arr)}.` : '';
-    return { st: first.aDelay >= 1800 ? 'major' : 'delay', big: `Le ${hhmm(first.depSch)} a ${mins(late)} min de retard.`, sub: `Départ ${hhmm(first.dep)}, arrivée ${hhmm(first.arr)} au lieu de ${hhmm(first.arrSch)}.${alt}`, short: `${hhmm(first.depSch)} +${mins(late)} min`, tiny: `${hhmm(first.depSch)} +${mins(late)} min`, tinySub: `Arrivée ${hhmm(first.arr)}` };
+    return { st: first.aDelay >= 1800 ? 'major' : 'delay', big: `Le ${hhmm(first.depSch)} a ${mins(late)} min de retard.`, sub: `Départ ${hhmm(first.dep)}${first.v ? ' voie ' + first.v : ''}, arrivée ${hhmm(first.arr)} au lieu de ${hhmm(first.arrSch)}.${alt}`, short: `${hhmm(first.depSch)} +${mins(late)} min`, tiny: `${hhmm(first.depSch)} +${mins(late)} min`, tinySub: `Arrivée ${hhmm(first.arr)}` };
   }
-  return { st: 'ok', big: 'Tout roule.', sub: `Prochain train à ${hhmm(first.dep)}, ${inMin(first.dep - now)}. Arrivée ${hhmm(first.arr)}.`, short: `Prochain ${hhmm(first.dep)} · arr. ${hhmm(first.arr)}` };
+  const fv = first.v ? ` voie ${first.v}` : '';
+  return { st: 'ok', big: 'Tout roule.', sub: `Prochain train à ${hhmm(first.dep)}${fv}, ${inMin(first.dep - now)}. Arrivée ${hhmm(first.arr)}.`, short: `Prochain ${hhmm(first.dep)}${fv} · arr. ${hhmm(first.arr)}` };
+}
+/* Voies (écrans en gare SNCF) et routes (Bison Futé), relevées toutes les 10 min par le robot RailRadar */
+let PLAT = {}, ROAD = null;
+const voieOf = (num, st) => { const m = PLAT[num]; if (!m) return ''; for (const u of st.uics) if (m[u]) return m[u]; return ''; };
+const RR = { 'Bouchon': 5, 'Accident ou véhicule arrêté': 5, 'Voie fermée': 4 };
+function roadNear(st, km = 15) {
+  if (!ROAD || st.lat == null) return 0;
+  const d = (a, b) => 111.2 * Math.hypot(st.lat - a, (st.lon - b) * Math.cos(st.lat * Math.PI / 180));
+  const roads = new Set();
+  for (const [a, b, , r] of ROAD.states || []) if (d(a, b) <= km) roads.add('j' + r);
+  for (const e of ROAD.events || []) if (RR[e.k] && d(e.lat, e.lon) <= km) roads.add('e' + e.k + e.r);
+  return roads.size;
 }
 const rowOf = d => {
   const late = Math.max(d.dDelay, d.aDelay);
-  return { t: hhmm(d.depSch), x: d.canceled, st: d.canceled ? 'major' : late >= 300 ? (d.aDelay >= 1800 ? 'major' : 'delay') : 'ok', note: d.canceled ? 'SUPPRIMÉ' : late >= 60 ? `+${mins(late)} MIN` : 'À L’HEURE', arr: d.canceled ? '—' : `arr. ${hhmm(d.arr)}`, k: `${d.kind} ${d.num}` };
+  return { t: hhmm(d.depSch), v: d.v || '', x: d.canceled, st: d.canceled ? 'major' : late >= 300 ? (d.aDelay >= 1800 ? 'major' : 'delay') : 'ok', note: d.canceled ? 'SUPPRIMÉ' : late >= 60 ? `+${mins(late)} MIN` : 'À L’HEURE', arr: d.canceled ? '—' : `arr. ${hhmm(d.arr)}`, k: `${d.kind} ${d.num}` };
 };
 function evaluate(f, trips, now, names) {
   if (f.type === 'bad') return { name: f.name, kind: '?', st: 'unknown', short: 'Introuvable' };
   if (f.type === 'route') {
-    const list = departures(trips, f.a, f.b, now), v = verdict(list, now);
-    return { name: f.name, from: f.a.name, to: f.b.name, kind: 'Trajet', at: f.at, firstDep: list.length ? list[0].depSch : 0, st: v.st, big: v.big, sub: v.sub, short: v.short, tiny: v.tiny, tinySub: v.tinySub, rows: list.slice(0, 4).map(rowOf) };
+    const list = departures(trips, f.a, f.b, now); list.forEach(d => { d.v = voieOf(d.num, f.a); });
+    const v = verdict(list, now), road = roadNear(f.b);
+    return { name: f.name, from: f.a.name, to: f.b.name, kind: 'Trajet', at: f.at, firstDep: list.length ? list[0].depSch : 0, st: v.st, big: v.big, sub: v.sub, short: v.short, tiny: v.tiny, tinySub: v.tinySub, road, roadAt: f.b.name, rows: list.slice(0, 4).map(rowOf) };
   }
   if (f.type === 'train') {
     const t = trips.find(x => x.num === f.num);
@@ -155,6 +169,10 @@ async function loadData() {
   const u8 = Uint8Array.from(data.getBytes());
   const { ts, trips } = decodeTU(u8, t => nums.has(t.num) || t.stops.some(s => watch.has(s.uic)));
   const now = Date.now() / 1000, names = new Map(stations.map(s => [s[0], s[1]]));
+  const DATA = 'https://raw.githubusercontent.com/bdaurat/railradar/data/';
+  const side = async n => { try { const r = new Request(DATA + n); r.timeoutInterval = 10; return await r.loadJSON(); } catch (e) { return null; } };
+  const [pl, rd] = await Promise.all([side('platforms.json'), side('road.json')]);
+  PLAT = (pl && pl.p) || {}; ROAD = rd;
   const items = favs.map(f => evaluate(f, trips, now, names));
   // Trajet de l'heure : celui dont l'heure de bascule (« @16 ») est la plus récente déjà passée.
   const hour = new Date(now * 1000).getHours(), routes = items.filter(x => x.kind === 'Trajet');
@@ -200,6 +218,7 @@ function boardRow(w, r, next) {
   text(mid, r.arr, Font.semiboldSystemFont(12), COL.ink, 1);
   text(mid, r.k, Font.mediumMonospacedSystemFont(10), COL.muted, 1);
   row.addSpacer();
+  if (r.v) { const vb = row.addStack(); vb.layoutVertically(); vb.centerAlignContent(); text(vb, 'VOIE', Font.boldMonospacedSystemFont(8), COL.faint); text(vb, r.v, cond(20), COL.ink); }
   text(row, r.note, Font.boldMonospacedSystemFont(11), COL[r.st], 1);
 }
 async function build(res, family, err) {
@@ -258,6 +277,7 @@ async function build(res, family, err) {
         text(l, '●', Font.systemFont(8), COL[o.st]); text(l, o.name, Font.semiboldSystemFont(12), COL.ink, 1); l.addSpacer(); text(l, o.short, Font.mediumSystemFont(11), COL.muted, 1); }
     }
   }
+  if (f.road) { w.addSpacer(4); text(w, `Route : ${f.road} alerte${f.road > 1 ? 's' : ''} près de ${f.roadAt}`, Font.semiboldSystemFont(11), COL.delay, 1); }
   w.addSpacer();
   if (family === 'large') { const ft = w.addStack(); text(ft, 'Open data SNCF · outil indépendant', Font.systemFont(9), COL.faint); ft.addSpacer(); text(ft, 'Toucher pour ouvrir', Font.systemFont(9), COL.brand); }
   return w;

@@ -36,6 +36,7 @@ html=f'''<!DOCTYPE html>
 <div class="shell">
   <header class="top"><a class="brand" id="brand" href="#accueil" style="color:inherit;text-decoration:none" aria-label="RailRadar, accueil"></a><span class="grow"></span>
     <button class="srcbtn" id="srcbtn" onclick="location.hash='reglages'" aria-label="Source et heure des données"></button>
+    <button class="rr-iconbtn" id="pip" aria-label="Fenêtre flottante" title="Fenêtre flottante (reste au-dessus des autres)" style="width:40px;height:40px" hidden></button>
     <button class="rr-iconbtn" id="refresh" aria-label="Actualiser" style="width:40px;height:40px"></button></header>
   <nav class="nav" id="nav" aria-label="Navigation"></nav>
   <main id="main" aria-live="polite"></main>

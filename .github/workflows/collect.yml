@@ -1,4 +1,4 @@
-name: Collecte historique et voies
+name: Collecte historique, voies et routes
 on:
   schedule:
     - cron: '*/10 * * * *'
@@ -29,6 +29,8 @@ jobs:
         run: python tools/collect.py data
       - name: Voies de départ
         run: python tools/platforms.py data || echo "voies indisponibles"
+      - name: État des routes (Bison Futé)
+        run: python tools/road.py data || echo "routes indisponibles"
 
       - name: Publier sur la branche data (un seul commit, sans historique)
         run: |
