@@ -139,3 +139,19 @@ body.widget-mode main { display: grid; place-items: center; min-height: 100dvh; 
 .step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; align-items: start; }
 .step__n { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font: 700 14px/1 var(--font-sans); color: var(--on-brand); background: linear-gradient(135deg, var(--brand), var(--brand-end)); }
 .param { margin: 8px 0; padding: 10px 12px; border-radius: var(--radius-sm); background: var(--surface-2); font: 500 13px/18px var(--font-mono); color: var(--ink); word-break: break-word; }
+.trip { margin: 0 0 16px; position: relative; overflow: hidden; border-color: var(--line-strong); }
+.trip::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: radial-gradient(90% 120% at 0% 0%, var(--s), transparent 60%); pointer-events: none; }
+.trip > * { position: relative; }
+.trip__top { display: flex; align-items: center; gap: 4px; margin: -4px -6px 4px 0; }
+.trip__top .grow { flex: 1; }
+.trip__route { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 600 14px/20px var(--font-sans); }
+.trip__h { font: 700 26px/32px var(--font-sans); letter-spacing: -.01em; margin: 6px 0 2px; color: var(--c); }
+.trip__bar { height: 6px; border-radius: 6px; background: var(--surface-3); overflow: hidden; margin: 14px 0 6px; }
+.trip__bar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--brand), var(--brand-end)); transition: width var(--duration-slow) var(--ease-out); }
+.trip__ends { display: flex; justify-content: space-between; gap: 8px; }
+.g30 { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin-top: 14px; padding: 12px; border-radius: var(--radius-md); background: var(--status-delay-soft); color: var(--ink); text-decoration: none; font-size: 13px; line-height: 18px; }
+.g30 > svg:first-child { color: var(--status-delay); }
+.take { margin: 14px 0 4px; }
+.lbl { display: flex; flex-direction: column; gap: 4px; font: 600 12px/16px var(--font-sans); color: var(--ink-muted); margin-top: 10px; }
+.sel { height: 44px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); padding: 0 10px; font: 500 16px/1 var(--font-sans); }
+.follow { margin-bottom: 8px; }

@@ -26,7 +26,7 @@ const DEFAULT_FAVS = [
   { type: 'station', id: '87686006' }
 ];
 const S = {
-  M: null, stations: null, favs: store.get('favs', DEFAULT_FAVS), cfg: Object.assign({ theme: 'auto', refresh: 60, notify: true, threshold: 10, notifyWorks: false }, store.get('cfg', {})),
+  M: null, stations: null, favs: store.get('favs', DEFAULT_FAVS), cfg: Object.assign({ theme: 'auto', refresh: 60, notify: true, threshold: 10, notifyWorks: false, walk: 15 }, store.get('cfg', {})),
   liveBlocked: false, loading: false, lastError: '', filter: 'all', q: '', here: null, notified: store.get('notified', {})
 };
 const saveFavs = () => store.set('favs', S.favs);
@@ -63,6 +63,7 @@ async function load(manual) {
     S.M = buildModel(raw, S.stations, raw.kind === 'live' ? Date.now() : raw.tuTimestamp * 1000);
     record(prev);
     if (prev) notifyCheck();
+    setTimeout(departureCheck, 50);
   }
   S.loading = false; render();
   if (manual) toast(S.M && S.M.source === 'live' ? 'Données à jour' : 'Instantané : pas de nouvelle donnée', S.M && S.M.source === 'live' ? 'ok' : 'unknown');
@@ -92,7 +93,7 @@ const favRows = () => S.favs.map(resolveFav).filter(Boolean);
 
 /* ---------- Rendu : cadre ---------- */
 const ROUTES = ['accueil', 'perturbations', 'carte', 'autour', 'plus', 'historique', 'reglages', 'widget', 'iphone'];
-const route = () => { const h = location.hash.slice(1); return ROUTES.includes(h) ? h : 'accueil'; };
+const route = () => { const h = location.hash.slice(1); return h.startsWith('suivi-') ? 'suivi' : ROUTES.includes(h) ? h : 'accueil'; };
 function updateTop() {
   const b = $('#srcbtn'); if (!b) return;
   if (!S.M) { b.innerHTML = '<span class="rr-time">Chargement…</span>'; return; }
@@ -108,9 +109,9 @@ function render() {
   updateTop();
   const main = $('#main');
   if (!S.M) { main.innerHTML = `<div class="loading"><div class="splash is-scanning">${mark(72)}<span class="rr-wordmark" style="font-size:28px">Rail<b>Radar</b></span></div><div>Lecture des flux temps réel…</div><div class="bar" id="prog"><i></i></div></div>`; return; }
-  const html = ({ accueil: vHome, perturbations: vEvents, carte: vMap, autour: vAround, plus: vMore, historique: vHistory, reglages: vSettings, widget: vWidget, iphone: vIphone })[r]();
+  const html = ({ accueil: vHome, perturbations: vEvents, carte: vMap, autour: vAround, plus: vMore, historique: vHistory, reglages: vSettings, widget: vWidget, iphone: vIphone, suivi: vFollow })[r]();
   main.innerHTML = `<div class="view">${html}</div>`;
-  ({ carte: mountMap, perturbations: mountEvents, accueil: mountHome, widget: mountWidget, reglages: mountSettings, autour: mountAround, iphone: mountIphone })[r]?.();
+  ({ carte: mountMap, perturbations: mountEvents, accueil: mountHome, widget: mountWidget, reglages: mountSettings, autour: mountAround, iphone: mountIphone, suivi: mountFollow })[r]?.();
 }
 const sourceBanner = () => S.M.source === 'live' ? '' :
   `<div class="banner">${icon('unknown')}<span><b style="color:var(--ink)">Instantané réel, figé au ${fmtD(S.M.at)}.</b> Cette fenêtre (aperçu Claude) n’a pas le droit d’interroger les flux en direct. Les données sont vraies mais ne bougent pas. Une fois l’app hébergée, elle passe automatiquement en direct.</span></div>`;
@@ -124,7 +125,7 @@ function vHome() {
   const top = hit.sort((a, b) => STATUS_RANK[b.status] - STATUS_RANK[a.status])[0];
   const st = M.stats;
   const late = M.trains.filter(t => !t.canceled && t.running).sort((a, b) => b.delayNow - a.delayNow).slice(0, 5);
-  return `${sourceBanner()}
+  return `${sourceBanner()}${tripCard()}
   <div class="grid2">
     <section>
       <div class="hero" data-status="${g}">${radarBg()}
@@ -173,7 +174,7 @@ function bindItems(root) {
     else if (b.dataset.sit) openSit(b.dataset.sit);
   });
 }
-function mountHome() { bindItems($('#main')); $('#add').onclick = openAdd; }
+function mountHome() { bindItems($('#main')); $('#add').onclick = openAdd; mountTrip(); }
 
 /* ---------- Perturbations ---------- */
 function vEvents() {
@@ -271,9 +272,11 @@ function openTrain(num) {
   sheet(`${sheetHead(`${t.origin} → ${t.dest}`, `${t.kind} ${t.num}`, fav)}
     <div class="tags">${pill(t.canceled ? 'major' : t.status, t.canceled ? 'Supprimé' : t.delayNow >= 300 ? 'Retard ' + mins(t.delayNow) + ' min' : 'À l’heure')}<span class="rr-data rr-data--confirmed">GTFS-RT</span></div>
     ${t.sits.length ? `<div class="list" style="margin:12px 0">${t.sits.map(sitItem).join('')}</div>` : ''}
+    ${t.canceled ? '' : `<div class="take" id="take"><button class="rr-btn rr-btn--primary" id="takebtn">${icon('train')} Je prends ce train</button></div>`}
     <ol class="timeline">${items}</ol>
     <p class="faint" style="font-size:12px;margin-top:14px">Horaires affichés : horaires estimés en temps réel (retard inclus). Heure de Paris.</p>`);
   wireSheet(fav);
+  const tb = $('#takebtn'); tb && (tb.onclick = () => takeForm(t));
 }
 function openRoute(a, b) {
   const r = S.M.routeInfo(a, b); if (!r) return;
@@ -460,6 +463,7 @@ function vSettings() {
   return `<h1>Réglages</h1><div class="panel" style="max-width:640px">
     <div class="setrow"><div>Thème<small>Auto suit le réglage de l’appareil.</small></div>${seg('theme', [['auto', 'Auto'], ['dark', 'Nuit'], ['light', 'Jour']], c.theme)}</div>
     <div class="setrow"><div>Actualisation automatique<small>En direct seulement.</small></div>${seg('refresh', [[0, 'Off'], [60, '1 min'], [120, '2 min'], [300, '5 min']], c.refresh)}</div>
+    <div class="setrow"><div>Temps pour rejoindre la gare<small>Sert à l’alerte « Partez maintenant » de Mon trajet.</small></div>${seg('walk', [[5, '5'], [10, '10'], [15, '15'], [20, '20'], [30, '30 min']], c.walk)}</div>
     <div class="setrow"><div>Alertes sur mes favoris<small>Bandeau dans l’app à chaque nouvelle perturbation${perm === 'granted' ? ', plus notification système' : ''}.</small></div>${sw('notify', c.notify)}</div>
     <div class="setrow"><div>Seuil de retard<small>Alerter à partir de ce retard.</small></div>${seg('threshold', [[5, '5 min'], [10, '10'], [15, '15'], [30, '30']], c.threshold)}</div>
     <div class="setrow"><div>Inclure les travaux</div>${sw('notifyWorks', c.notifyWorks)}</div>
@@ -528,6 +532,130 @@ function mountWidget() {
   w.addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return; if (b.dataset.w === 'refresh') load(true); else { wExpanded = !wExpanded; w.dataset.expanded = wExpanded; b.innerHTML = icon(wExpanded ? 'collapse' : 'expand'); } });
 }
 
+
+
+/* ---------- Mon trajet : départ, G30, plan B, partage ---------- */
+S.trip = store.get('trip', null);
+const sameSt = (a, b) => { const x = S.M.stations.get(a), y = S.M.stations.get(b); return a === b || (x && y && x.name === y.name); };
+const stName = u => (S.M.stations.get(u) || {}).name || 'Arrêt ' + u;
+function takeForm(t) {
+  const now = nowMs() / 1000;
+  const opts = t.stops.map((s, i) => ({ i, s })).filter(x => x.s.name);
+  const first = (opts.find(x => (x.s.dep || x.s.arr) >= now) || opts[0]).i;
+  const favSt = opts.find(x => x.i >= first && S.favs.some(f => f.type === 'station' && sameSt(f.id, x.s.uic)));
+  const from = favSt ? favSt.i : first;
+  const o = (sel) => opts.map(x => `<option value="${x.i}"${x.i === sel ? ' selected' : ''}>${esc(fmtT((x.s.dep || x.s.arr) - x.s.delay))} · ${esc(x.s.name)}</option>`).join('');
+  $('#take').innerHTML = `<div class="panel" style="padding:14px"><div class="rr-overline">Mon trajet</div>
+    <label class="lbl">Je monte à<select id="tfrom" class="sel">${o(from)}</select></label>
+    <label class="lbl">Je descends à<select id="tto" class="sel">${o(opts[opts.length - 1].i)}</select></label>
+    <button class="rr-btn rr-btn--primary" id="tgo" style="width:100%;margin-top:6px">Suivre ce trajet</button></div>`;
+  $('#tgo').onclick = () => {
+    const a = +$('#tfrom').value, b = +$('#tto').value;
+    if (b <= a) return toast('La gare d’arrivée doit être après la gare de départ', 'unknown');
+    S.trip = { num: t.num, date: t.date, from: t.stops[a].uic, to: t.stops[b].uic, set: Date.now() };
+    store.set('trip', S.trip); closeSheet(); toast('Trajet suivi : alertes de départ activées', 'ok');
+    if (route() !== 'accueil') location.hash = 'accueil'; else render();
+  };
+}
+function tripState(tp) {
+  const M = S.M, now = nowMs() / 1000;
+  const t = (M.byNum.get(tp.num) || [])[0];
+  if (!t) return { missing: true };
+  const i = t.stops.findIndex(s => sameSt(s.uic, tp.from)); const j = t.stops.findIndex((s, k) => k > i && sameSt(s.uic, tp.to));
+  if (i < 0 || j < 0) return { missing: true, t };
+  const A = t.stops[i], B = t.stops[j];
+  const depEst = A.dep || A.arr, depSch = depEst - A.delay, arrEst = B.arr || B.dep, arrSch = arrEst - B.delay;
+  const canceled = t.canceled || A.skipped || B.skipped;
+  const leave = depEst - (S.cfg.walk || 0) * 60;
+  const phase = canceled ? 'canceled' : now > arrEst + 300 ? 'arrived' : now >= depEst ? 'onboard' : 'before';
+  let pos = i; for (let k = i; k <= j; k++) if ((t.stops[k].dep || t.stops[k].arr) <= now) pos = k;
+  const progress = phase === 'onboard' ? Math.min(1, Math.max(0, (now - depEst) / Math.max(60, arrEst - depEst))) : phase === 'arrived' ? 1 : 0;
+  const status = canceled ? 'major' : B.delay >= 1800 ? 'major' : (B.delay >= 300 || A.delay >= 300) ? 'delay' : 'ok';
+  return { t, i, j, A, B, depEst, depSch, arrEst, arrSch, canceled, leave, phase, pos, progress, status, now };
+}
+const inMin = s => { const m = Math.round(s / 60); return m <= 0 ? 'maintenant' : m < 60 ? `dans ${m} min` : `dans ${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
+function planB(tp, st) {
+  const r = S.M.routeInfo(tp.from, tp.to); if (!r) return [];
+  const now = st.now;
+  return r.trips.filter(x => x.tr.num !== tp.num && !x.tr.canceled && !x.from.skipped && !x.to.skipped && (x.from.dep || x.from.arr) >= now + 120)
+    .sort((a, b) => (a.to.arr || a.to.dep) - (b.to.arr || b.to.dep)).slice(0, 3);
+}
+const G30_URL = kind => /INOUI|Intercit/i.test(kind) ? 'https://www.sncf-voyageurs.com/fr/contactez-nous/en-cas-de-retard/tgv-inoui-intercites/' : 'https://www.sncf-connect.com/aide/retard-de-votre-train-et-remboursement';
+function tripCard() {
+  if (!S.trip) return '';
+  const tp = S.trip, st = tripState(tp);
+  const head = `<div class="trip__top"><span class="rr-overline">Mon trajet</span><span class="grow"></span>
+    <button class="rr-iconbtn" data-trip="share" aria-label="Partager le suivi">${icon('share')}</button><button class="rr-iconbtn" data-trip="stop" aria-label="Arrêter le suivi">${icon('close')}</button></div>`;
+  if (st.missing) return `<section class="trip panel" data-status="unknown">${head}<p class="trip__h">Train ${esc(tp.num)}</p><p class="muted" style="margin:0">Ce train n’apparaît plus dans le flux temps réel (trajet terminé ou pas encore publié).</p></section>`;
+  const { t, A, B } = st;
+  let big = '', sub = '';
+  if (st.phase === 'canceled') { big = t.canceled ? 'Train supprimé' : 'Arrêt non desservi'; sub = 'Voici les prochains trains pour le même trajet.'; }
+  else if (st.phase === 'before') { const l = st.leave - st.now; big = l <= 0 ? 'Partez maintenant' : `Partez ${inMin(l)}`; sub = `à ${fmtT(st.leave)}, pour un départ ${A.delay >= 60 ? `estimé à ${fmtT(st.depEst)} (prévu ${fmtT(st.depSch)}, +${mins(A.delay)} min)` : `à ${fmtT(st.depEst)}, à l’heure`} · ${S.cfg.walk} min pour rejoindre la gare`; }
+  else if (st.phase === 'onboard') { big = `Arrivée ${fmtT(st.arrEst)}`; sub = B.delay >= 60 ? `Prévue ${fmtT(st.arrSch)}, +${mins(B.delay)} min · prochain arrêt : ${esc(stName(t.stops[Math.min(st.pos + 1, st.j)].uic))}` : `À l’heure · prochain arrêt : ${esc(stName(t.stops[Math.min(st.pos + 1, st.j)].uic))}`; }
+  else { big = `Arrivé à ${fmtT(st.arrEst)}`; sub = B.delay >= 60 ? `Avec ${mins(B.delay)} min de retard.` : 'À l’heure.'; }
+  const g30 = !st.canceled && B.delay >= 1800 ? `<a class="g30" href="${G30_URL(t.kind)}" target="_blank" rel="noopener">${icon('bell')}<span><b>Retard de ${mins(B.delay)} min à l’arrivée : vous pouvez sans doute demander une compensation.</b><br><span class="muted">${/INOUI|Intercit/i.test(t.kind) ? 'Garantie G30 (TGV INOUI, Intercités), demande à faire en ligne.' : 'Les règles dépendent du train (TER : règles régionales ; OUIGO : conditions propres).'} Retard calculé par RailRadar d’après le flux : la décision revient au transporteur.</span></span>${icon('chevron')}</a>` : '';
+  const alt = st.canceled || B.delay >= 1800 ? planB(tp, st) : [];
+  const altHtml = alt.length ? `<div class="rr-overline" style="margin:14px 0 6px">Plan B · même trajet</div><div class="list">${alt.map(x => `<button class="item" data-train="${esc(x.tr.num)}" data-status="${x.to.delay >= 300 ? 'delay' : 'ok'}"><span class="rr-time" style="color:var(--ink);font-size:14px">${fmtT(x.from.dep || x.from.arr)}</span><span class="item__t"><span class="rr-line">${esc(x.tr.kind)} ${esc(x.tr.num)}</span>arr. ${fmtT(x.to.arr || x.to.dep)}</span><span class="item__r"><span class="delay">${delayTxt(x.to.delay)}</span></span><span class="item__m">${(x.to.arr || x.to.dep) < st.arrEst && !st.canceled ? 'Arrive avant votre train' : 'Départ ' + inMin((x.from.dep || x.from.arr) - st.now)}</span></button>`).join('')}</div>` : (st.canceled ? '<p class="muted">Aucun autre train direct dans les 6 prochaines heures dans le flux.</p>' : '');
+  return `<section class="trip panel" data-status="${st.status}">${head}
+    <div class="trip__route"><span class="rr-line">${esc(t.kind)} ${esc(t.num)}</span> ${esc(stName(A.uic))} → ${esc(stName(B.uic))}</div>
+    <p class="trip__h" id="tripbig">${big}</p><p class="muted" style="margin:0;font-size:14px" id="tripsub">${sub}</p>
+    <div class="trip__bar"><i style="width:${Math.round(st.progress * 100)}%"></i></div>
+    <div class="trip__ends rr-time"><span>${fmtT(st.depEst)} ${esc(stName(A.uic))}</span><span>${esc(stName(B.uic))} ${fmtT(st.arrEst)}</span></div>
+    ${g30}${altHtml}</section>`;
+}
+function shareLink(tp) { return location.origin + location.pathname + '#suivi-' + tp.num + '-' + tp.from + '-' + tp.to; }
+async function shareTrip(tp) {
+  const url = shareLink(tp), text = `Suivez mon train ${tp.num} (${stName(tp.from)} → ${stName(tp.to)}) en direct sur RailRadar`;
+  if (S.M.source !== 'live') toast('Partagez depuis la version en ligne pour un lien utilisable', 'unknown');
+  try { if (navigator.share) { await navigator.share({ title: 'RailRadar', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(url); toast('Lien de suivi copié', 'ok'); } catch (e) { toast('Copie impossible ici : ' + url, 'unknown'); }
+}
+function mountTrip() {
+  const el = $('.trip'); if (!el) return;
+  el.addEventListener('click', e => {
+    const b = e.target.closest('[data-trip]'); if (!b) return;
+    if (b.dataset.trip === 'stop') { S.trip = null; store.set('trip', null); render(); toast('Suivi du trajet arrêté', 'ok'); }
+    else shareTrip(S.trip);
+  });
+}
+/* Alerte départ : vérifiée toutes les 20 s, déclenchée une fois par trajet */
+function departureCheck() {
+  if (!S.trip || !S.M) return;
+  const st = tripState(S.trip); if (st.missing || st.phase !== 'before') return;
+  const big = $('#tripbig'); if (big) { const l = st.leave - st.now; big.textContent = l <= 0 ? 'Partez maintenant' : `Partez ${inMin(l)}`; }
+  const key = 'leave:' + S.trip.num + ':' + S.trip.from;
+  if (st.leave - st.now <= 0 && !S.notified[key]) {
+    S.notified[key] = Date.now(); store.set('notified', S.notified);
+    const msg = `Partez maintenant : train ${S.trip.num} à ${fmtT(st.depEst)} de ${stName(S.trip.from)}${st.A.delay >= 60 ? ` (+${mins(st.A.delay)} min)` : ''}`;
+    toast(msg, 'delay');
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification('RailRadar', { body: msg, tag: key }); } catch (e) {}
+  }
+}
+setInterval(departureCheck, 20000);
+
+/* Vue partagée : suivi d'un train par un proche */
+function followParams() { const m = /^suivi-(\d+)-(\d{8})-(\d{8})$/.exec(location.hash.slice(1)); return m ? { num: m[1], from: m[2], to: m[3] } : null; }
+function vFollow() {
+  const tp = followParams(); if (!tp) return '<div class="empty">Lien de suivi invalide.</div>';
+  const st = tripState(tp);
+  if (st.missing) return `<h1>Suivi du train ${esc(tp.num)}</h1><div class="empty">Ce train n’apparaît pas (ou plus) dans le flux temps réel. Le trajet est peut-être terminé.</div>`;
+  const { t, A, B } = st;
+  const stops = t.stops.slice(st.i, st.j + 1).map((s, k) => {
+    const idx = st.i + k, passed = idx <= st.pos && st.phase !== 'before', tt = s.dep || s.arr;
+    const c = s.skipped ? 'major' : s.delay >= 1800 ? 'major' : s.delay >= 300 ? 'delay' : 'ok';
+    return `<li><span class="rr-time" style="color:${passed ? 'var(--ink-faint)' : 'var(--ink)'}">${fmtT(tt)}</span><span class="dot" style="--c:var(--status-${c})${idx === st.pos && st.phase === 'onboard' ? ';background:var(--status-' + c + ')' : ''}"></span><span class="${s.skipped ? 'skip' : ''}" style="font-weight:${k === 0 || idx === st.j ? 700 : 500}">${esc(s.name || 'Arrêt')}</span><span class="delay" style="color:var(--status-${c})">${s.delay >= 60 ? '+' + mins(s.delay) : ''}</span></li>`;
+  }).join('');
+  const headline = st.canceled ? 'Train supprimé' : st.phase === 'arrived' ? `Arrivé à ${fmtT(st.arrEst)}` : st.phase === 'onboard' ? `Arrivée estimée ${fmtT(st.arrEst)}` : `Départ ${fmtT(st.depEst)}, arrivée ${fmtT(st.arrEst)}`;
+  return `${sourceBanner()}<section class="hero follow" data-status="${st.status}">${radarBg()}
+    <div style="padding:18px"><div class="rr-overline">Suivi partagé</div><div class="trip__route" style="margin-top:6px"><span class="rr-line">${esc(t.kind)} ${esc(t.num)}</span> ${esc(stName(A.uic))} → ${esc(stName(B.uic))}</div>
+    <p class="hero__h" style="font-size:24px;line-height:30px">${headline}</p>
+    <div class="tags">${pill(st.status, st.canceled ? 'Supprimé' : B.delay >= 60 ? `Retard ${mins(B.delay)} min` : 'À l’heure')}<span class="rr-data rr-data--confirmed">${S.M.source === 'live' ? 'Direct' : 'Instantané'} · ${fmtT(S.M.at / 1000)}</span></div>
+    <div class="trip__bar" style="margin-top:14px"><i style="width:${Math.round(st.progress * 100)}%"></i></div></div></section>
+    <h2>Arrêts du trajet</h2><ol class="timeline panel" style="padding:8px 16px">${stops}</ol>
+    <p class="faint" style="font-size:12px;margin-top:12px">Mis à jour automatiquement. Données : flux temps réel SNCF (open data). RailRadar est un outil indépendant.</p>
+    <p><a class="rr-btn" href="#accueil" style="text-decoration:none">Découvrir RailRadar</a></p>`;
+}
+function mountFollow() {}
 
 /* ---------- Widget iPhone (Scriptable) ---------- */
 let widgetCode = '';

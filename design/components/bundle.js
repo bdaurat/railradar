@@ -20,7 +20,8 @@
     chevron: '<path d="M6 3.6L10.4 8 6 12.4"/>',
     search: '<circle cx="7.2" cy="7.2" r="4.6"/><path d="M10.6 10.6l3.2 3.2"/>',
     train: '<rect x="3.4" y="1.8" width="9.2" height="9.6" rx="2.6"/><path d="M3.4 7.2h9.2"/><path d="M5.4 14.2l1.2-2.8M10.6 14.2l-1.2-2.8"/>',
-    close: '<path d="M4 4l8 8M12 4l-8 8"/>'
+    close: '<path d="M4 4l8 8M12 4l-8 8"/>',
+    share: '<path d="M8 10V2.2"/><path d="M5.2 4.8L8 2l2.8 2.8"/><path d="M5 7H3.8v7h8.4V7H11"/>'
   };
   var icon = function (name, size) { return svg(paths[name] || paths.unknown, size); };
 
