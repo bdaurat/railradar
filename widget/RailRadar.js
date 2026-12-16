@@ -2,7 +2,8 @@
 // Données : flux GTFS-RT SNCF (open data, via transport.data.gouv.fr). Outil indépendant, non affilié à la SNCF.
 //
 // Vos favoris : appui long sur le widget > Modifier le widget > Parameter, séparés par « ; » :
-//   Givors > Lyon Part Dieu; Lyon Part Dieu > Givors; Lyon Part Dieu; 6194
+//   Givors > Lyon Part Dieu; Lyon Part Dieu > Givors @16; Lyon Part Dieu; 6194
+// « @16 » : ce trajet est mis en avant à partir de 16 h (le retour du soir). Sans heure : dès le matin.
 // Un trajet = « Départ > Arrivée » (un sens ; ajoutez vos retours comme d'autres trajets), une gare, ou un numéro de train.
 // Tout va bien : « Tout roule » et le prochain départ. Un souci : le bandeau passe en couleur et donne le plan B.
 
@@ -82,12 +83,16 @@ function parseFavs(param, stations) {
   for (const s of stations) { const k = norm(s[1]); if (!byKey.has(k)) byKey.set(k, { name: s[1], uics: new Set(), big: 0 }); const v = byKey.get(k); v.uics.add(s[0]); if (/A/.test(s[4] || '')) v.big = 1; }
   const best = list => list.sort((x, y) => y.big - x.big || x.name.length - y.name.length)[0] || null;
   const find = q => { const k = norm(q); if (!k) return null; if (byKey.has(k)) return byKey.get(k); const all = Array.from(byKey.entries()); return best(all.filter(e => e[0].startsWith(k)).map(e => e[1])) || best(all.filter(e => e[0].includes(k)).map(e => e[1])); };
-  return param.split(/[;\n]/).map(x => x.split('|')[0].trim()).filter(Boolean).slice(0, 8).map(x => {
+  return param.split(/[;\n]/).map(x => x.split('|')[0].trim()).filter(Boolean).slice(0, 8).map(raw => {
+    const m = /\s*@\s*(\d{1,2})\s*h?\s*$/i.exec(raw), at = m ? Math.min(23, +m[1]) : 0, x = m ? raw.slice(0, m.index).trim() : raw;
+    const f = parseOne(x); f.at = at; return f;
+  });
+  function parseOne(x) {
     if (/^\d{3,6}$/.test(x)) return { type: 'train', num: x, name: 'Train ' + x };
     const parts = x.split(/\s*(?:>|→|->)\s*/);
     if (parts.length === 2) { const a = find(parts[0]), b = find(parts[1]); return a && b ? { type: 'route', a, b, name: a.name + ' → ' + b.name } : { type: 'bad', name: x }; }
     const s = find(x); return s ? { type: 'station', s, name: s.name } : { type: 'bad', name: x };
-  });
+  }
 }
 function departures(trips, from, to, now) {
   const out = [];
@@ -122,7 +127,7 @@ function evaluate(f, trips, now, names) {
   if (f.type === 'bad') return { name: f.name, kind: '?', st: 'unknown', short: 'Introuvable' };
   if (f.type === 'route') {
     const list = departures(trips, f.a, f.b, now), v = verdict(list, now);
-    return { name: f.name, from: f.a.name, to: f.b.name, kind: 'Trajet', st: v.st, big: v.big, sub: v.sub, short: v.short, tiny: v.tiny, tinySub: v.tinySub, rows: list.slice(0, 4).map(rowOf) };
+    return { name: f.name, from: f.a.name, to: f.b.name, kind: 'Trajet', at: f.at, firstDep: list.length ? list[0].depSch : 0, st: v.st, big: v.big, sub: v.sub, short: v.short, tiny: v.tiny, tinySub: v.tinySub, rows: list.slice(0, 4).map(rowOf) };
   }
   if (f.type === 'train') {
     const t = trips.find(x => x.num === f.num);
@@ -151,10 +156,14 @@ async function loadData() {
   const { ts, trips } = decodeTU(u8, t => nums.has(t.num) || t.stops.some(s => watch.has(s.uic)));
   const now = Date.now() / 1000, names = new Map(stations.map(s => [s[0], s[1]]));
   const items = favs.map(f => evaluate(f, trips, now, names));
-  // Les gares très fréquentées ont presque toujours un retard quelque part : le bandeau ne regarde que vos trajets et vos trains.
-  const hit = items.filter(x => x.kind !== 'Gare' && (x.st === 'delay' || x.st === 'major')).sort((a, b) => RANK[b.st] - RANK[a.st]);
-  // Le trajet mis en avant : celui qui pose problème, sinon le premier trajet qui a un train à venir.
-  const focus = hit[0] || items.find(x => x.rows && x.rows.length) || items[0];
+  // Trajet de l'heure : celui dont l'heure de bascule (« @16 ») est la plus récente déjà passée.
+  const hour = new Date(now * 1000).getHours(), routes = items.filter(x => x.kind === 'Trajet');
+  const active = routes.filter(x => x.at <= hour).sort((a, b) => b.at - a.at)[0] || routes.slice().sort((a, b) => a.at - b.at)[0];
+  // Un souci compte s'il touche le trajet de l'heure, un train suivi, ou un autre trajet dans les 2 h.
+  // Les gares très fréquentées ont presque toujours un retard quelque part : elles ne déclenchent pas le bandeau.
+  const hit = items.filter(x => x.kind !== 'Gare' && (x.st === 'delay' || x.st === 'major') && (x === active || x.kind === 'Train' || (x.firstDep && x.firstDep - now <= 2 * 3600)))
+    .sort((a, b) => (b === active) - (a === active) || RANK[b.st] - RANK[a.st]);
+  const focus = hit[0] || active || items[0];
   const res = { ts: ts || Math.floor(now), items, focus: items.indexOf(focus), hit: hit.length };
   writeCache('last3.json', res);
   return res;

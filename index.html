@@ -1217,7 +1217,7 @@ function resolveFav(f) {
     else if (x.canceled) { note = `Le ${fmtT(x.depSch)} est supprimé${r ? ` · plan B ${fmtT(r.dep)}, arr. ${fmtT(r.arr)}` : ''}`; chip = 'Supprimé'; }
     else if (late >= 300) { note = `Le ${fmtT(x.depSch)} part à ${fmtT(x.dep)} · arr. ${fmtT(x.arr)}`; chip = `+${mins(late)} min`; }
     else { note = `Prochain ${fmtT(x.dep)}, ${inMin(x.dep - nowS())} · arr. ${fmtT(x.arr)}`; chip = 'À l’heure'; }
-    return { f, kind: 'Trajet', name: `${stName(f.a)} → ${stName(f.b)}`, status: v.st, note, chip, v, href: `#trajet-${f.a}-${f.b}` };
+    return { f, kind: f.at ? `Trajet · dès ${f.at} h` : 'Trajet', name: `${stName(f.a)} → ${stName(f.b)}`, status: v.st, note, chip, v, href: `#trajet-${f.a}-${f.b}` };
   }
   if (f.type === 'station') {
     const s = M.stationInfo(f.id); if (!s) return null;
@@ -1231,7 +1231,9 @@ function resolveFav(f) {
 const dayLabel = () => new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: TZ }).format(new Date(nowMs()));
 function vHome() {
   if (!S.favs.length) return vOnboard();
-  const rows = S.favs.map((f, i) => Object.assign(resolveFav(f) || { f, kind: '', name: 'Favori introuvable', status: 'unknown', note: '', chip: '—' }, { i }));
+  const h = hourParis(), act = S.favs.filter(f => f.type === 'route' && (f.at || 0) <= h).sort((a, b) => (b.at || 0) - (a.at || 0))[0];
+  const rows = S.favs.map((f, i) => Object.assign(resolveFav(f) || { f, kind: '', name: 'Favori introuvable', status: 'unknown', note: '', chip: '—' }, { i }))
+    .sort((a, b) => (b.f === act) - (a.f === act));
   // Une grande gare a presque toujours un retard quelque part : le verdict du jour ne regarde que vos trajets et vos trains.
   const hit = rows.filter(r => r.f.type !== 'station' && (r.status === 'delay' || r.status === 'major')).sort((a, b) => STATUS_RANK[b.status] - STATUS_RANK[a.status]);
   const tk = takenState();
@@ -1255,7 +1257,7 @@ function vHome() {
       <span class="fav__s">${esc(r.chip)}</span></${r.href ? 'a' : 'button'}>`).join('')}</div>
     ${suggestBack ? `<button class="addback" data-addback>+ Ajouter le retour ${esc(stName(suggestBack.b))} → ${esc(stName(suggestBack.a))}</button>` : ''}
     <button class="rr-btn" id="add" style="margin-top:14px">Ajouter un favori</button>
-    <p class="hint">Un retour se crée comme un trajet : vous pouvez en avoir plusieurs, vers des gares différentes.</p></section>`;
+    <p class="hint">Un retour se crée comme un trajet : vous pouvez en avoir plusieurs, vers des gares différentes. L’heure à partir de laquelle chacun passe en premier se règle dans Réglages.</p></section>`;
 }
 function mountHome() {
   const m = $('#main'); if ($('#obgo')) return mountOnboard();
@@ -1484,9 +1486,9 @@ function vSettings() {
   const c = S.cfg, perm = 'Notification' in window ? Notification.permission : 'indisponible';
   const seg = (k, opts, v) => `<div class="rr-seg" data-seg="${k}"><span class="rr-thumb"></span>${opts.map(([val, l]) => `<button aria-pressed="${String(v) === String(val)}" data-v="${val}">${l}</button>`).join('')}</div>`;
   const tj = S.favs.map((f, i) => { const r = resolveFav(f); return `<div class="tjrow"><div><small class="kindl">${esc(r ? r.kind : '')}</small><b>${esc(r ? r.name : favKey(f))}</b></div>
-    <div class="tjrow__ctl">${i ? `<button class="rr-iconbtn" data-up="${i}" aria-label="Monter">↑</button>` : ''}<button class="rr-iconbtn" data-del="${i}" aria-label="Supprimer">${icon('close')}</button></div></div>`; }).join('');
+    <div class="tjrow__ctl">${f.type === 'route' ? `<select class="sel" data-at="${i}" aria-label="Mis en avant dans le widget à partir de">${[0, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20].map(h => `<option value="${h}"${h === (f.at || 0) ? ' selected' : ''}>${h ? 'dès ' + h + ' h' : 'le matin'}</option>`).join('')}</select>` : ''}${i ? `<button class="rr-iconbtn" data-up="${i}" aria-label="Monter">↑</button>` : ''}<button class="rr-iconbtn" data-del="${i}" aria-label="Supprimer">${icon('close')}</button></div></div>`; }).join('');
   return `<h1 class="page__h">Réglages</h1>
-  <section class="block"><div class="block__h"><h2>Mes favoris</h2></div>${tj || '<p class="muted">Aucun favori.</p>'}<button class="rr-btn" id="addtj" style="margin-top:12px">Ajouter un favori</button></section>
+  <section class="block"><div class="block__h"><h2>Mes favoris</h2></div><p class="hint" style="margin:8px 0 0">Pour chaque trajet, choisissez à partir de quelle heure il passe en premier, dans le widget comme ici. Par exemple l’aller le matin, le retour dès 16 h.</p>${tj || '<p class="muted">Aucun favori.</p>'}<button class="rr-btn" id="addtj" style="margin-top:12px">Ajouter un favori</button></section>
   <section class="block"><div class="block__h"><h2>Alertes</h2></div>
     <div class="setrow"><div>Quand me prévenir<small>${c.alerts === 'smart' ? 'Seulement si votre prochain train ou le train suivi change : retard, suppression, retour à la normale.' : c.alerts === 'all' ? 'À chaque changement sur votre trajet.' : 'Jamais.'}</small></div>${seg('alerts', [['smart', 'Si ça change'], ['all', 'Tout'], ['off', 'Jamais']], c.alerts)}</div>
     <div class="setrow"><div>Temps pour rejoindre la gare<small>Pour « Partez maintenant ».</small></div>${seg('walk', [[5, '5'], [10, '10'], [15, '15'], [20, '20'], [30, '30 min']], c.walk)}</div>
@@ -1504,6 +1506,7 @@ function mountSettings() {
       const k = seg.dataset.seg, v = b.dataset.v; S.cfg[k] = (k === 'theme' || k === 'alerts') ? v : +v; store.set('cfg', S.cfg); if (k === 'theme') applyTheme(); if (k === 'alerts') render(); };
   });
   const m = $('#main');
+  m.onchange = e => { const a = e.target.closest('[data-at]'); if (a) { const f = S.favs[+a.dataset.at]; f.at = +a.value || 0; if (!f.at) delete f.at; saveFavs(); toast(f.at ? `Mis en avant à partir de ${f.at} h` : 'Mis en avant dès le matin', 'ok'); } };
   m.onclick = e => {
     const u = e.target.closest('[data-up]'); if (u) { const i = +u.dataset.up; [S.favs[i - 1], S.favs[i]] = [S.favs[i], S.favs[i - 1]]; saveFavs(); render(); return; }
     const d = e.target.closest('[data-del]'); if (d) { S.favs.splice(+d.dataset.del, 1); saveFavs(); render(); return; }
@@ -1692,7 +1695,7 @@ function toast(msg, st) {
 
 
 let widgetCode = '';
-const favParam = () => S.favs.slice(0, 6).map(f => f.type === 'route' ? `${stName(f.a)} > ${stName(f.b)}` : f.type === 'station' ? stName(f.id) : f.id).join('; ') || 'Lyon Part Dieu > Grenoble; Grenoble > Lyon Part Dieu';
+const favParam = () => S.favs.slice(0, 6).map(f => f.type === 'route' ? `${stName(f.a)} > ${stName(f.b)}${f.at ? ' @' + f.at : ''}` : f.type === 'station' ? stName(f.id) : f.id).join('; ') || 'Lyon Part Dieu > Grenoble; Grenoble > Lyon Part Dieu';
 function vIphone() {
   const step = (n, t, body) => `<li class="step"><span class="step__n">${n}</span><div><b>${t}</b><div class="muted" style="font-size:14px;margin-top:2px">${body}</div></div></li>`;
   return `<h1 class="page__h">Widget iPhone</h1><p class="lead">Vos favoris sur l’écran d’accueil, avec le même bandeau que l’app : « Tout roule » quand tout va bien, sinon le problème et le plan B. Il passe par l’app gratuite Scriptable.</p>
@@ -1704,8 +1707,8 @@ function vIphone() {
     ${step(5, 'Le relier à vos favoris', `Appui long sur le widget, <b>Modifier le widget</b> : Script = RailRadar, et dans <b>Parameter</b> collez :<div class="param" id="param">${esc(favParam())}</div><button class="rr-btn" id="copyparam">Copier le paramètre</button>`)}
   </ol></section>
   <section><div class="panel"><div class="rr-overline">Format du paramètre</div>
-    <dl class="kv"><dt>Trajet</dt><dd>Givors &gt; Lyon Part Dieu</dd><dt>Retour</dt><dd>Lyon Part Dieu &gt; Givors<br><span class="faint">un trajet de plus, dans l’autre sens</span></dd><dt>Gare</dt><dd>Lyon Part Dieu</dd><dt>Train</dt><dd>6194</dd><dt>Plusieurs</dt><dd>séparés par « ; »</dd></dl>
-    <p class="faint" style="font-size:13px;margin:0">Le paramètre proposé reprend vos favoris. Le widget met en avant le trajet qui pose problème, sinon le premier de la liste. iOS actualise les widgets environ toutes les 5 à 15 minutes. Toucher le widget ouvre RailRadar.</p></div>
+    <dl class="kv"><dt>Trajet</dt><dd>Givors &gt; Lyon Part Dieu</dd><dt>Retour</dt><dd>Lyon Part Dieu &gt; Givors @16<br><span class="faint">« @16 » : mis en avant à partir de 16 h</span></dd><dt>Gare</dt><dd>Lyon Part Dieu</dd><dt>Train</dt><dd>6194</dd><dt>Plusieurs</dt><dd>séparés par « ; »</dd></dl>
+    <p class="faint" style="font-size:13px;margin:0">Le paramètre proposé reprend vos favoris. Le widget affiche le trajet de l’heure (aller le matin, retour dès l’heure choisie), sauf si un autre trajet a un souci dans les 2 h. iOS actualise les widgets environ toutes les 5 à 15 minutes. Toucher le widget ouvre RailRadar.</p></div>
   </section></div>`;
 }
 function mountIphone() {
