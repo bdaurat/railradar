@@ -48,7 +48,7 @@ class RailRadarWidget : AppWidgetProvider() {
             mgr.getAppWidgetIds(ComponentName(c, RailRadarWidget::class.java)).forEach { draw(c, mgr, it) }
         }
 
-        private enum class Family { SMALL, MEDIUM, LARGE }
+        enum class Family { SMALL, MEDIUM, LARGE }
 
         private fun family(mgr: AppWidgetManager, id: Int): Family {
             val o = mgr.getAppWidgetOptions(id)
@@ -61,8 +61,12 @@ class RailRadarWidget : AppWidgetProvider() {
             }
         }
 
-        fun draw(c: Context, mgr: AppWidgetManager, id: Int) {
-            val fam = family(mgr, id)
+        fun draw(c: Context, mgr: AppWidgetManager, id: Int) = mgr.updateAppWidget(id, build(c, family(mgr, id)))
+
+        /** Aperçu des trois tailles (écran de contrôle) : 0 petit, 1 moyen, 2 grand. */
+        fun preview(c: Context, size: Int) = build(c, Family.values()[size])
+
+        private fun build(c: Context, fam: Family): RemoteViews {
             val layout = when (fam) { Family.SMALL -> R.layout.widget_small; Family.MEDIUM -> R.layout.widget_medium; Family.LARGE -> R.layout.widget_large }
             val v = RemoteViews(c.packageName, layout)
             val res = Store.lastResult(c)
@@ -77,7 +81,7 @@ class RailRadarWidget : AppWidgetProvider() {
 
             if (res == null || res.error != null || res.items.isEmpty()) drawEmpty(c, v, fam, res, offline)
             else drawResult(c, v, fam, res, offline)
-            mgr.updateAppWidget(id, v)
+            return v
         }
 
         private fun up(s: String) = s.uppercase(Locale.FRANCE)

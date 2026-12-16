@@ -24,6 +24,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Aperçu des trois tailles du widget, pour les contrôles automatiques (CI). -->
+        <activity
+            android:name=".PreviewActivity"
+            android:exported="true" />
+
         <receiver
             android:name=".RailRadarWidget"
             android:exported="true"
