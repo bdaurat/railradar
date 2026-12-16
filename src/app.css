@@ -291,3 +291,9 @@ main { max-width: 760px; }
 a.swap { text-decoration: none; }
 .swap[aria-pressed="true"] { border-color: var(--brand-ink); color: var(--brand-ink); }
 .kindl { display: block; font: 600 11px/14px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); }
+/* Voies */
+.row { grid-template-columns: 84px minmax(0, 1fr) auto auto; }
+.row__v { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 40px; font: 800 24px/1 var(--font-display); font-stretch: 80%; color: var(--ink); }
+.row__v:empty { min-width: 0; }
+.row__v small { font: 600 9px/1 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); margin-bottom: 3px; }
+.tv { display: inline-block; margin-left: 6px; padding: 2px 5px; border-radius: 4px; background: var(--surface-2); color: var(--ink); font-weight: 600; }

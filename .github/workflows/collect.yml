@@ -1,7 +1,7 @@
-name: Collecte historique
+name: Collecte historique et voies
 on:
   schedule:
-    - cron: '*/20 * * * *'
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -25,8 +25,11 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install --quiet gtfs-realtime-bindings==1.0.0
-      - name: Collecter
+      - name: Collecter l'historique
         run: python tools/collect.py data
+      - name: Voies de départ
+        run: python tools/platforms.py data || echo "voies indisponibles"
+
       - name: Publier sur la branche data (un seul commit, sans historique)
         run: |
           cd data

@@ -586,6 +586,12 @@ main { max-width: 760px; }
 a.swap { text-decoration: none; }
 .swap[aria-pressed="true"] { border-color: var(--brand-ink); color: var(--brand-ink); }
 .kindl { display: block; font: 600 11px/14px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); }
+/* Voies */
+.row { grid-template-columns: 84px minmax(0, 1fr) auto auto; }
+.row__v { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 40px; font: 800 24px/1 var(--font-display); font-stretch: 80%; color: var(--ink); }
+.row__v:empty { min-width: 0; }
+.row__v small { font: 600 9px/1 var(--font-mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-faint); margin-bottom: 3px; }
+.tv { display: inline-block; margin-left: 6px; padding: 2px 5px; border-radius: 4px; background: var(--surface-2); color: var(--ink); font-weight: 600; }
 </style>
 </head>
 <body>
@@ -1029,6 +1035,53 @@ function applyTheme() {
 
 /* ---------- Chargement ---------- */
 const STATS_URL = 'https://raw.githubusercontent.com/bdaurat/railradar/data/stats.json';
+/* ---------- Voies de départ ----------
+   Source : flux SIRI Lite « estimated timetable » SNCF (données des écrans en gare).
+   1) petit extrait préparé toutes les 10 min par le robot RailRadar (branche data) ;
+   2) flux complet lu en direct (≈ 18 Mo) seulement quand un de vos départs approche. */
+const PLAT_URL = 'https://raw.githubusercontent.com/bdaurat/railradar/data/platforms.json';
+const ET_URL = 'https://proxy.transport.data.gouv.fr/resource/sncf-siri-lite-estimated-timetable';
+S.plat = { p: {}, at: 0, src: '' }; S.platLive = 0; S.platBusy = false;
+async function loadPlatforms() {
+  try { const r = await fetch(PLAT_URL + '?t=' + Math.floor(Date.now() / 120000), { cache: 'no-store' }); if (!r.ok) return; const d = await r.json();
+    if (d.updated * 1000 > S.plat.at) S.plat = { p: d.p || {}, at: d.updated * 1000, src: 'extrait' }; } catch (e) {}
+}
+function parseET(xml) {
+  const p = {}, tag = (n, x) => { const m = new RegExp('<' + n + '>([^<]*)</' + n + '>').exec(x); return m ? m[1] : ''; };
+  const re = /<EstimatedVehicleJourney>([\s\S]*?)<\/EstimatedVehicleJourney>/g; let j;
+  while ((j = re.exec(xml))) {
+    const b = j[1], nums = Array.from(b.matchAll(/<TrainNumberRef>(\d+)<\/TrainNumberRef>/g), m => m[1]); if (!nums.length) continue;
+    const calls = {};
+    for (const c of b.matchAll(/<(?:Recorded|Estimated)Call>([\s\S]*?)<\/(?:Recorded|Estimated)Call>/g)) {
+      const uic = tag('StopPointRef', c[1]).slice(-8), pl = tag('DeparturePlatformName', c[1]) || tag('ArrivalPlatformName', c[1]);
+      if (uic && pl) calls[uic] = pl.trim();
+    }
+    for (const n of nums) p[n] = Object.assign(p[n] || {}, calls);
+  }
+  return p;
+}
+async function loadPlatformsLive() {
+  if (S.platBusy || S.liveBlocked || Date.now() - S.platLive < 4 * 60000) return;
+  S.platBusy = true;
+  try { const r = await fetch(ET_URL, { cache: 'no-store' }); if (r.ok) { const p = parseET(await r.text()); if (Object.keys(p).length) { S.plat = { p, at: Date.now(), src: 'direct' }; S.platLive = Date.now(); render(); } } } catch (e) {}
+  S.platBusy = false;
+}
+/* Voie d'un train à une gare (gares homonymes regroupées). '' si non publiée. */
+function voie(num, uic) {
+  const m = S.plat.p[num]; if (!m) return '';
+  if (m[uic]) return m[uic];
+  for (const u in m) if (sameSt(u, uic)) return m[u];
+  return '';
+}
+const voieTxt = (num, uic) => { const v = voie(num, uic); return v ? `voie ${v}` : ''; };
+/* Un départ suivi approche-t-il (< 45 min) ? Alors on lit le flux complet en direct. */
+function platformsNeeded() {
+  if (!S.M || S.M.source !== 'live') return false;
+  const now = nowS(), soon = d => d && d.dep - now < 45 * 60 && d.dep > now - 300;
+  const tk = S.taken && takenState(); if (tk && !tk.missing && tk.phase === 'before' && tk.depEst - now < 45 * 60) return true;
+  const c = current(); if (c && soon(departures(c.from, c.to)[0])) return true;
+  return S.favs.some(f => f.type === 'route' && soon(departures(f.a, f.b).find(d => !d.canceled)));
+}
 async function loadStats() {
   try { const r = await fetch(STATS_URL, { cache: 'no-store' }); if (!r.ok) throw new Error('HTTP ' + r.status); S.stats = await r.json(); }
   catch (e) { S.statsErr = 'L’historique n’est pas joignable depuis cette fenêtre.'; }
@@ -1078,18 +1131,19 @@ function departures(from, to) {
     return { tr: x.tr, num: x.tr.num, kind: x.tr.kind, dep, arr, depSch: dep - x.from.delay, arrSch: arr - x.to.delay, dDelay: x.from.delay, aDelay: x.to.delay, canceled, st };
   }).filter(d => d.dep >= now - 60 || (d.canceled && d.depSch >= now - 60)).sort((a, b) => a.depSch - b.depSch);
 }
+const vv = (d, c) => { const v = voie(d.num, c.from); return v ? `, voie ${v}` : ''; };
 function verdict(c) {
   const list = departures(c.from, c.to), now = nowS();
   const real = list.filter(d => !d.canceled);
   const firstReal = real[0], first = list[0];
   const fastest = real.slice(0, 4).sort((a, b) => a.arr - b.arr)[0];
   if (!list.length) return { st: 'unknown', big: 'Aucun train à l’horizon.', sub: 'Pas de train direct dans les 6 prochaines heures dans le flux temps réel.', list };
-  if (first.canceled) return { st: 'major', big: `Le ${fmtT(first.depSch)} est supprimé.`, sub: firstReal ? `Prochain départ réel : ${fmtT(firstReal.dep)}, ${inMin(firstReal.dep - now)}, arrivée ${fmtT(firstReal.arr)}.` : 'Aucun autre train direct dans les prochaines heures.', list, firstReal, first };
+  if (first.canceled) return { st: 'major', big: `Le ${fmtT(first.depSch)} est supprimé.`, sub: firstReal ? `Prochain départ réel : ${fmtT(firstReal.dep)}${vv(firstReal, c)}, ${inMin(firstReal.dep - now)}, arrivée ${fmtT(firstReal.arr)}.` : 'Aucun autre train direct dans les prochaines heures.', list, firstReal, first };
   if (first.dDelay >= 300 || first.aDelay >= 300) {
     const alt = fastest && fastest.num !== first.num && fastest.arr < first.arr ? ` Le ${fmtT(fastest.depSch)} arrive avant lui, à ${fmtT(fastest.arr)}.` : '';
-    return { st: first.aDelay >= 1800 ? 'major' : 'delay', big: `Le ${fmtT(first.depSch)} a ${mins(Math.max(first.dDelay, first.aDelay))} min de retard.`, sub: `Départ ${fmtT(first.dep)}, arrivée ${fmtT(first.arr)} au lieu de ${fmtT(first.arrSch)}.${alt}`, list, firstReal, first };
+    return { st: first.aDelay >= 1800 ? 'major' : 'delay', big: `Le ${fmtT(first.depSch)} a ${mins(Math.max(first.dDelay, first.aDelay))} min de retard.`, sub: `Départ ${fmtT(first.dep)}${vv(first, c)}, arrivée ${fmtT(first.arr)} au lieu de ${fmtT(first.arrSch)}.${alt}`, list, firstReal, first };
   }
-  return { st: 'ok', big: 'Tout roule.', sub: `Prochain train à ${fmtT(first.dep)}, ${inMin(first.dep - now)}. Arrivée ${fmtT(first.arr)}.`, list, firstReal, first };
+  return { st: 'ok', big: 'Tout roule.', sub: `Prochain train à ${fmtT(first.dep)}${vv(first, c)}, ${inMin(first.dep - now)}. Arrivée ${fmtT(first.arr)}.`, list, firstReal, first };
 }
 /* Sujets officiels liés au trajet : messages sur les trains du tableau ou sur les deux gares */
 function routeSits(c, list) {
@@ -1162,6 +1216,7 @@ function vTrajet() {
     return `<button class="row" data-status="${d.st}" data-dep="${esc(d.num)}"${isNext ? ' data-next' : ''}>
       <span class="row__t${d.canceled ? ' strike' : ''}">${fmtT(d.depSch)}</span>
       <span class="row__mid"><span class="row__arr">${d.canceled ? '—' : (d.dDelay >= 60 ? `part ${fmtT(d.dep)} · ` : '') + 'arr. ' + fmtT(d.arr)}</span><span class="row__k">${esc(d.kind)} ${esc(d.num)}${isTaken ? ' · <b>mon train</b>' : isNext && v.st !== 'ok' ? ' · <b>prochain départ réel</b>' : ''}</span></span>
+      <span class="row__v">${!d.canceled && voie(d.num, c.from) ? `<small>voie</small>${esc(voie(d.num, c.from))}` : ''}</span>
       <span class="row__s">${state}</span></button>`;
   }).join('');
   const sits = routeSits(c, v.list);
@@ -1177,7 +1232,7 @@ function vTrajet() {
     <p class="verdict__big">${tk && tk.focus ? tk.big : v.big}</p><p class="verdict__sub">${tk && tk.focus ? tk.sub : v.sub}</p></section>
   <section class="block"><div class="block__h"><h2>Prochains départs</h2><span class="rr-time">${S.M.source === 'live' ? 'mis à jour ' + fmtT(S.M.at / 1000) : ''}</span></div>
     <div class="board">${board || '<p class="muted">Aucun train direct dans le flux pour les prochaines heures.</p>'}</div>
-    <p class="hint">Touchez un train pour le détail, ou pour le suivre et être prévenu de l’heure de départ.</p></section>
+    <p class="hint">Touchez un train pour le détail, ou pour le suivre et être prévenu de l’heure de départ. ${S.plat.at ? `Voies : écrans en gare SNCF, ${S.plat.src === 'direct' ? 'lues en direct' : 'relevées'} à ${fmtT(S.plat.at / 1000)} ; elles peuvent changer, vérifiez en gare.` : 'Voies : affichées dès que la SNCF les publie.'}</p></section>
   ${sits.length ? `<section class="block"><div class="block__h"><h2>À savoir sur ce trajet</h2></div><div class="msgs">${sits.map(s => `<button class="msg" data-status="${s.status}" data-sit="${esc(s.id)}"><span class="msg__i">${icon(s.status)}</span><span>${s.forNum ? `<b>Train ${esc(s.forNum)}</b> · ` : ''}${esc(s.title.length > 110 ? s.title.slice(0, 108) + '…' : s.title)}</span></button>`).join('')}</div></section>` : ''}
   ${relBlock(c)}`;
 }
@@ -1214,9 +1269,9 @@ function resolveFav(f) {
     const v = verdict({ from: f.a, to: f.b }), x = v.first, r = v.firstReal, late = x ? Math.max(x.dDelay, x.aDelay) : 0;
     let note, chip;
     if (!x) { note = 'Aucun train direct dans les 6 prochaines heures'; chip = '—'; }
-    else if (x.canceled) { note = `Le ${fmtT(x.depSch)} est supprimé${r ? ` · plan B ${fmtT(r.dep)}, arr. ${fmtT(r.arr)}` : ''}`; chip = 'Supprimé'; }
+    else if (x.canceled) { note = `Le ${fmtT(x.depSch)} est supprimé${r ? ` · plan B ${fmtT(r.dep)}${voie(r.num, f.a) ? ' voie ' + voie(r.num, f.a) : ''}, arr. ${fmtT(r.arr)}` : ''}`; chip = 'Supprimé'; }
     else if (late >= 300) { note = `Le ${fmtT(x.depSch)} part à ${fmtT(x.dep)} · arr. ${fmtT(x.arr)}`; chip = `+${mins(late)} min`; }
-    else { note = `Prochain ${fmtT(x.dep)}, ${inMin(x.dep - nowS())} · arr. ${fmtT(x.arr)}`; chip = 'À l’heure'; }
+    else { note = `Prochain ${fmtT(x.dep)}${voie(x.num, f.a) ? ' voie ' + voie(x.num, f.a) : ''}, ${inMin(x.dep - nowS())} · arr. ${fmtT(x.arr)}`; chip = 'À l’heure'; }
     return { f, kind: f.at ? `Trajet · dès ${f.at} h` : 'Trajet', name: `${stName(f.a)} → ${stName(f.b)}`, status: v.st, note, chip, v, href: `#trajet-${f.a}-${f.b}` };
   }
   if (f.type === 'station') {
@@ -1324,7 +1379,7 @@ function takenState() {
   const st = tripState(S.taken); if (st.missing) return { num: S.taken.num, missing: true };
   let big, sub;
   if (st.phase === 'canceled') { big = 'Votre train est supprimé.'; sub = 'Le prochain départ réel est indiqué dans le tableau.'; }
-  else if (st.phase === 'before') { const l = st.leave - st.now; big = l <= 0 ? 'Partez maintenant.' : `Partez ${inMin(l)}.`; sub = `Départ ${st.A.delay >= 60 ? `estimé ${fmtT(st.depEst)} (+${mins(st.A.delay)} min)` : `à ${fmtT(st.depEst)}, à l’heure`}. ${S.cfg.walk} min pour rejoindre la gare.`; }
+  else if (st.phase === 'before') { const l = st.leave - st.now; big = l <= 0 ? 'Partez maintenant.' : `Partez ${inMin(l)}.`; const vo = voie(S.taken.num, st.A.uic); sub = `Départ ${st.A.delay >= 60 ? `estimé ${fmtT(st.depEst)} (+${mins(st.A.delay)} min)` : `à ${fmtT(st.depEst)}, à l’heure`}${vo ? `, voie ${vo}` : ', voie pas encore affichée'}. ${S.cfg.walk} min pour rejoindre la gare.`; }
   else if (st.phase === 'onboard') { big = `Arrivée ${fmtT(st.arrEst)}.`; sub = st.B.delay >= 60 ? `Prévue ${fmtT(st.arrSch)}, +${mins(st.B.delay)} min. Prochain arrêt : ${stName(st.t.stops[Math.min(st.pos + 1, st.j)].uic)}.` : `À l’heure. Prochain arrêt : ${stName(st.t.stops[Math.min(st.pos + 1, st.j)].uic)}.`; }
   else { big = `Arrivé à ${fmtT(st.arrEst)}.`; sub = st.B.delay >= 60 ? `Avec ${mins(st.B.delay)} min de retard.` : 'À l’heure.'; }
   return Object.assign(st, { num: S.taken.num, big: esc(big), sub: esc(sub), st: st.status, focus: st.phase !== 'arrived' });
@@ -1421,7 +1476,7 @@ function openTrain(num, fromBoard) {
     const mine = c && (sameSt(s.uic, c.from) || sameSt(s.uic, c.to));
     return `<li data-status="${st}"><span class="rr-time" style="color:${past ? 'var(--ink-faint)' : 'var(--ink)'}">${fmtT(tt)}</span><span class="dot" style="--c:var(--status-${st})"></span>
       <span class="${s.skipped ? 'skip' : ''}" style="font-weight:${mine || i === 0 || i === t.stops.length - 1 ? 700 : 500}">${esc(s.name || 'Arrêt ' + s.uic)}${mine ? ' <span class="rr-line">mon arrêt</span>' : ''}</span>
-      <span class="delay" style="color:var(--c)">${s.skipped ? 'Non desservi' : s.delay >= 60 ? '+' + mins(s.delay) : ''}</span></li>`;
+      <span class="delay" style="color:var(--c)">${s.skipped ? 'Non desservi' : (s.delay >= 60 ? '+' + mins(s.delay) : '') + (voie(t.num, s.uic) && !past ? `<span class="tv">v. ${esc(voie(t.num, s.uic))}</span>` : '')}</span></li>`;
   }).join('');
   const onRoute = c && t.stops.some(s => sameSt(s.uic, c.from)) && t.stops.some(s => sameSt(s.uic, c.to));
   const taken = S.taken && S.taken.num === num;
@@ -1571,7 +1626,7 @@ function openStation(uic) {
       <span class="rr-time" style="color:var(--ink);font-size:14px;width:44px">${fmtT(dep - (c.stop.delay || 0))}</span>
       <span class="item__t"><span class="rr-line">${esc(t.kind)} ${esc(t.num)}</span>${last ? 'Arrivée de ' + esc(t.origin) : esc(t.dest)}</span>
       <span class="item__r"><span class="delay">${t.canceled ? 'Supprimé' : c.stop.skipped ? 'Non desservi' : delayTxt(c.stop.delay)}</span></span>
-      <span class="item__m">${c.stop.delay >= 60 ? 'Estimé ' + fmtT(dep) : ''}</span></button>`;
+      <span class="item__m">${[c.stop.delay >= 60 ? 'Estimé ' + fmtT(dep) : '', voie(t.num, uic) ? 'Voie ' + voie(t.num, uic) : ''].filter(Boolean).join(' · ')}</span></button>`;
   }).join('');
   sheet(`${sheetHead(s.name, 'Gare', { type: 'station', id: uic })}
     <div class="tags">${pill(s.status)}<span class="rr-data rr-data--confirmed">${S.M.source === 'live' ? 'Direct' : 'Instantané'} · ${fmtT(S.M.at / 1000)}</span></div>
@@ -1736,6 +1791,8 @@ async function boot() {
   render();
   try { S.stations = await (await fetch('stations.json')).json(); } catch (e) { $('#main').innerHTML = '<p class="muted">Impossible de charger la liste des gares.</p>'; return; }
   loadStats().then(() => { if (route() === 'trajet' && S.M) render(); });
+  loadPlatforms().then(() => S.M && render());
+  setInterval(() => { if (document.hidden) return; loadPlatforms(); if (platformsNeeded()) loadPlatformsLive(); }, 120000);
   await load(false); schedule();
 }
 boot();
