@@ -984,6 +984,7 @@ function vHome() {
       </div>
       <h2>Plus gros retards en cours</h2>
       <div class="list">${late.map(t => trainItem(t)).join('') || '<div class="empty">Aucun retard notable.</div>'}</div>
+      <a class="item" href="#iphone" data-status="ok" style="text-decoration:none;color:inherit;margin-top:16px;border-color:var(--brand)"><span class="item__icon" style="background:var(--brand-soft);color:var(--brand-ink)">${icon('star')}</span><span class="item__t">Widget iPhone</span><span class="item__m">Copier le script et l’installer en 5 étapes</span><span class="item__r">${icon('chevron')}</span></a>
       <p class="faint" style="font-size:12px;margin-top:14px">Source : flux GTFS-RT et SIRI SX publiés par la SNCF sur transport.data.gouv.fr. RailRadar est un outil indépendant, sans lien avec la SNCF.</p>
     </section>
   </div>`;
