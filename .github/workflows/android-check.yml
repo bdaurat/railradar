@@ -37,6 +37,11 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: sh android/tools/ci-check.sh android/app/build/outputs/apk/release/app-release.apk captures "Lyon Part Dieu > Grenoble; Grenoble > Lyon Part Dieu @16; Paris Montparnasse > Bordeaux; Lyon Part Dieu"
+      - name: Captures dans le journal (lisibles sans télécharger l'artefact)
+        if: always()
+        run: |
+          for f in captures/*.png; do echo "==BEGIN $f"; base64 "$f"; echo "==END"; done
+          grep -E "RailRadar|bdaurat" captures/logcat.txt | tail -40 || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
