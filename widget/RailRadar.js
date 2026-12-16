@@ -171,7 +171,8 @@ function addSym(stack, name, color, size) { const x = sym(name, color, size); co
 function text(stack, t, font, color, lines) { const x = stack.addText(t); x.font = font; x.textColor = color; if (lines) x.lineLimit = lines; return x; }
 
 /* Police condensée intégrée à iOS, proche de l'app */
-const cond = (size, w) => Font.custom(w === 'b' ? 'AvenirNextCondensed-Bold' : 'AvenirNextCondensed-Heavy', size);
+// Dans Scriptable, une police nommée se crée avec new Font(nom, taille) ; repli sur la police système si besoin.
+const cond = (size, w) => { try { return new Font(w === 'b' ? 'AvenirNextCondensed-Bold' : 'AvenirNextCondensed-Heavy', size); } catch (e) { return Font.heavySystemFont(size); } };
 const up = s => s.toLocaleUpperCase('fr-FR');
 const short = n => n.length > 16 ? n.replace(/^(.{0,15}\S*).*/, '$1') : n;
 
@@ -239,7 +240,7 @@ async function build(res, family, err) {
     const r = f.rows && (allOk ? f.rows[0] : f.rows.find(x => !x.x));
     if (r) boardRow(w, r, !allOk);
   } else {
-    rows.forEach((r, i) => { boardRow(w, r, i === nextIdx && !allOk); if (i < rows.length - 1) { const sep = w.addStack(); sep.size = new Size(0, 1); sep.backgroundColor = COL.line; } });
+    rows.forEach((r, i) => { boardRow(w, r, i === nextIdx && !allOk); if (i < rows.length - 1) { const sep = w.addStack(); sep.size = new Size(0, 1); sep.backgroundColor = COL.line; sep.addSpacer(); } });
     if (others.length) {
       w.addSpacer(8);
       text(w, 'AUTRES FAVORIS', Font.boldMonospacedSystemFont(10), COL.muted);
