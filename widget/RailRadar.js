@@ -223,9 +223,11 @@ async function build(res, family, err) {
 
   // Bandeau : « Tout roule » si tous les favoris vont bien, sinon le problème et le plan B
   let big = f.big || 'Tout roule.', sub = f.sub || '';
-  if (allOk) { big = 'Tout roule.'; sub = f.rows && f.rows.length ? f.short + (items.length > 1 ? ` · ${items.length} favoris OK` : '') : `${items.length} favori${items.length > 1 ? 's' : ''}, rien à signaler.`; }
+  const quiet = allOk && !items.some(x => x.rows && x.rows.length);
+  if (quiet) { big = 'Pas de train d’ici 6 h.'; sub = 'Le widget se met à jour tout seul : l’état de vos trajets apparaîtra avant vos premiers trains.'; }
+  else if (allOk) { big = 'Tout roule.'; sub = f.rows && f.rows.length ? f.short + (items.length > 1 ? ` · ${items.length} favoris OK` : '') : `${items.length} favori${items.length > 1 ? 's' : ''}, rien à signaler.`; }
   else if (family === 'small') { big = f.tiny || big; sub = f.tinySub || f.short; }
-  band(w, allOk ? 'ok' : f.st, big, sub, family);
+  band(w, quiet ? 'unknown' : allOk ? 'ok' : f.st, big, sub, family);
 
   if (family === 'small') { w.addSpacer(); text(w, (err ? 'Hors ligne · ' : 'Màj ') + hhmm(res.ts) + (res.hit > 1 ? ` · ${res.hit} touchés` : ''), Font.mediumMonospacedSystemFont(10), COL.faint); return w; }
 
