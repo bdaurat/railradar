@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Généré par android/tools/layouts.py : modifier le script plutôt que ce fichier. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/widget_bg" android:padding="12dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+            <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+                <TextView android:id="@+id/title_from" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="@color/ink" android:textSize="14sp" android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:letterSpacing="0.02" />
+                <TextView android:id="@+id/title_arrow" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:layout_marginEnd="5dp" android:text="→" android:textColor="@color/brand" android:textSize="12sp" android:textStyle="bold" />
+                <TextView android:id="@+id/title_to" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="@color/ink" android:textSize="14sp" android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:letterSpacing="0.02" />
+            </LinearLayout>
+            <ImageView android:id="@+id/settings" android:layout_width="22dp" android:layout_height="22dp" android:layout_marginStart="4dp" android:padding="3dp" android:src="@drawable/ic_settings" android:contentDescription="Réglages" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/band" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp" android:orientation="vertical" android:background="@drawable/band_unknown" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="10dp" android:paddingBottom="10dp">
+            <TextView android:id="@+id/big" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="2" android:ellipsize="end" android:textColor="@color/on_status" android:textSize="22sp" android:fontFamily="sans-serif-condensed" android:textStyle="bold" android:lineSpacingMultiplier="0.92" />
+            <TextView android:id="@+id/sub" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:maxLines="3" android:ellipsize="end" android:textColor="@color/on_status_soft" android:textSize="11sp" android:fontFamily="sans-serif-medium" />
+        </LinearLayout>
+        <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" />
+        <TextView android:id="@+id/footer" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingTop="4dp" android:maxLines="1" android:textColor="@color/faint" android:textSize="10sp" android:fontFamily="monospace" />
+    </LinearLayout>
+</FrameLayout>

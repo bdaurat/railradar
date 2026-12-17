@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Palette RailRadar : Nuit -->
+    <color name="bg">#0E121C</color>
+    <color name="surface">#161B27</color>
+    <color name="line">#232B3D</color>
+    <color name="ink">#F1F3F8</color>
+    <color name="muted">#A9B1C4</color>
+    <color name="faint">#8F98AD</color>
+    <color name="brand">#F58BB6</color>
+    <color name="st_ok">#3DD68C</color>
+    <color name="st_delay">#F5B544</color>
+    <color name="st_major">#FF7A7A</color>
+    <color name="st_unknown">#A9B1C4</color>
+    <color name="on_status">#0E121C</color>
+    <color name="on_status_soft">#CC0E121C</color>
+</resources>
