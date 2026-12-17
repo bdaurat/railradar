@@ -56,6 +56,7 @@ function decodeTU(u8, keep) {
       if (f2 !== 3 || t2 !== 2) return;
       const trip = { id: '', rel: 0, stops: [] };
       sub(a2, b2, (f3, t3, a3, b3) => {
+        if (f3 === 4 && t3 === 0) trip.ts = a3;
         if (f3 === 1 && t3 === 2) sub(a3, b3, (f4, t4, a4, b4) => { if (f4 === 1) trip.id = str(a4, b4); if (f4 === 4) trip.rel = a4; });
         if (f3 === 2 && t3 === 2) {
           const st = { uic: '', arr: 0, dep: 0, arrDelay: 0, depDelay: 0, skipped: false };
@@ -120,6 +121,18 @@ function verdict(list, now) {
   }
   const fv = first.v ? ` voie ${first.v}` : '';
   return { st: 'ok', big: 'Tout roule.', sub: `Prochain ${hhmm(first.dep)}${fv}, ${inMin(first.dep - now)} · arrivée ${hhmm(first.arr)}`, short: `Prochain ${hhmm(first.dep)}${fv} · arr. ${hhmm(first.arr)}` };
+}
+/* Le flux temps réel recopie parfois sur tout le trajet un retard annoncé au départ, alors que les écrans
+   en gare montrent ensuite le train à l'heure. Le robot RailRadar publie alors les retards des écrans ; on les
+   applique seulement si le flux n'a rien appris de nouveau sur ce train depuis. */
+function fixDelays(trips, fix) {
+  if (!fix) return;
+  for (const t of trips) {
+    const f = fix[t.num]; if (!f || (t.ts && t.ts > f.t)) continue;
+    for (const s of t.stops) { const d = f.d[s.uic]; if (!d) continue;
+      if (s.arr) { s.arr += d[0] - s.arrDelay; s.arrDelay = d[0]; }
+      if (s.dep) { s.dep += d[1] - s.depDelay; s.depDelay = d[1]; } }
+  }
 }
 /* Voies (écrans en gare SNCF) et routes (Bison Futé), relevées toutes les 10 min par le robot RailRadar */
 let PLAT = {}, ROAD = null;
@@ -211,6 +224,7 @@ async function loadData() {
   const side = async n => { try { const r = new Request(DATA + n); r.timeoutInterval = 10; return await r.loadJSON(); } catch (e) { return null; } };
   const [pl, rd] = await Promise.all([side('platforms.json'), side('road.json')]);
   PLAT = (pl && pl.p) || {}; ROAD = rd;
+  fixDelays(trips, pl && pl.c);
   const items = favs.map(f => evaluate(f, trips, now, names));
   // Trajet de l'heure : celui dont l'heure de bascule (« @16 ») est la plus récente déjà passée.
   const hour = new Date(now * 1000).getHours(), routes = items.filter(x => x.kind === 'Trajet');

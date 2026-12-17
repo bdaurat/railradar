@@ -41,8 +41,9 @@ function decodeTripUpdates(ab) {
     if (f === 1 && t === 'b') R.sub(a, b, (f2, t2, v) => { if (f2 === 3) ts = v; });
     if (f === 2 && t === 'b') R.sub(a, b, (f2, t2, a2, b2) => {
       if (f2 !== 3 || t2 !== 'b') return;
-      const trip = ['', '', '', 0, []];
+      const trip = ['', '', '', 0, [], 0];
       R.sub(a2, b2, (f3, t3, a3, b3) => {
+        if (f3 === 4 && t3 !== 'b') trip[5] = a3;
         if (f3 === 1 && t3 === 'b') R.sub(a3, b3, (f4, t4, a4, b4) => {
           if (f4 === 1) trip[0] = R.str(a4, b4); else if (f4 === 2) trip[1] = R.str(a4, b4); else if (f4 === 3) trip[2] = R.str(a4, b4); else if (f4 === 4) trip[3] = a4;
         });

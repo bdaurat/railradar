@@ -54,7 +54,7 @@ const ET_URL = 'https://proxy.transport.data.gouv.fr/resource/sncf-siri-lite-est
 S.plat = { p: {}, at: 0, src: '' }; S.platLive = 0; S.platBusy = false;
 async function loadPlatforms() {
   try { const r = await fetch(PLAT_URL + '?t=' + Math.floor(Date.now() / 120000), { cache: 'no-store' }); if (!r.ok) return; const d = await r.json();
-    if (d.updated * 1000 > S.plat.at) S.plat = { p: d.p || {}, at: d.updated * 1000, src: 'extrait' }; } catch (e) {}
+    if (d.updated * 1000 > S.plat.at) S.plat = { p: d.p || {}, c: d.c || {}, at: d.updated * 1000, src: 'extrait' }; } catch (e) {}
 }
 function parseET(xml) {
   const p = {}, tag = (n, x) => { const m = new RegExp('<' + n + '>([^<]*)</' + n + '>').exec(x); return m ? m[1] : ''; };
@@ -73,8 +73,20 @@ function parseET(xml) {
 async function loadPlatformsLive() {
   if (S.platBusy || S.liveBlocked || Date.now() - S.platLive < 4 * 60000) return;
   S.platBusy = true;
-  try { const r = await fetch(ET_URL, { cache: 'no-store' }); if (r.ok) { const p = parseET(await r.text()); if (Object.keys(p).length) { S.plat = { p, at: Date.now(), src: 'direct' }; S.platLive = Date.now(); render(); } } } catch (e) {}
+  try { const r = await fetch(ET_URL, { cache: 'no-store' }); if (r.ok) { const p = parseET(await r.text()); if (Object.keys(p).length) { S.plat = { p, c: S.plat.c, at: Date.now(), src: 'direct' }; S.platLive = Date.now(); render(); } } } catch (e) {}
   S.platBusy = false;
+}
+/* Le flux temps réel recopie parfois sur tout le trajet un retard annoncé au départ, alors que les écrans en gare
+   montrent ensuite le train à l'heure. Le robot publie alors les retards des écrans (S.plat.c) ; on les applique
+   seulement si le flux n'a rien appris de nouveau sur ce train depuis. */
+function fixDelays(trips, fix) {
+  if (!fix) return;
+  for (const t of trips) {
+    const m = /^OCESN(\d+)/.exec(t[0]), f = m && fix[m[1]]; if (!f || (t[5] && t[5] > f.t)) continue;
+    for (const s of t[4]) { const d = f.d[String(s[0]).slice(-8)]; if (!d) continue;
+      if (s[1]) { s[1] += d[0] - s[2]; s[2] = d[0]; }
+      if (s[3]) { s[3] += d[1] - s[4]; s[4] = d[1]; } }
+  }
 }
 /* ---------- Routes autour de la gare d'arrivée (Bison Futé, relevé par le robot) ---------- */
 const ROAD_URL = 'https://raw.githubusercontent.com/bdaurat/railradar/data/road.json';
@@ -187,11 +199,13 @@ async function load(manual) {
   let raw = null;
   try {
     if (!S.liveBlocked) {
+      const platReady = loadPlatforms();
       const [ab, sx] = await Promise.all([
         fetchWithProgress(FEEDS.tu, 'ab', n => prog && (prog.style.width = Math.min(60, n / 9000) + '%')),
         fetchWithProgress(FEEDS.sx, 'text', n => prog && (prog.style.width = Math.min(95, 60 + n / 70000) + '%'))
       ]);
       raw = Object.assign({ kind: 'live' }, decodeTripUpdates(ab), parseSX(sx));
+      await platReady; fixDelays(raw.trips, S.plat.c);
     }
   } catch (e) { S.liveBlocked = true; S.lastError = String(e && e.message || e); }
   if (!raw) { try { raw = await (await fetch('snapshot.json')).json(); } catch (e) { S.lastError = 'Aucune source disponible'; } }
